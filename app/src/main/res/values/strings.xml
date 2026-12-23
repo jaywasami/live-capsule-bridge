@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">動態膠囊橋</string>
+    <string name="channel_live_capsule">即時動態膠囊</string>
+    <string name="channel_live_capsule_desc">將進度條、外送、叫車、包裹與自訂規則轉為頂端動態膠囊</string>
+    <string name="channel_otp_capsule">簡訊與登入驗證碼</string>
+    <string name="channel_otp_capsule_desc">收到驗證碼時顯示於頂端動態膠囊，支援一鍵複製</string>
+    <string name="channel_media_timer">媒體與計時器膠囊</string>
+    <string name="channel_media_timer_desc">呈現目前播放的媒體或進行中的倒數計時器</string>
+</resources>

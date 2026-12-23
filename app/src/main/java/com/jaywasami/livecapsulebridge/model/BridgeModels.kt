@@ -1,0 +1,100 @@
+package com.jaywasami.livecapsulebridge.model
+
+enum class FilterMode {
+    /** 全部自動處理，可將不想顯示的 App 加入排除名單 */
+    ALL_EXCEPT_EXCLUDED,
+
+    /** 只處理使用者手動勾選的 App */
+    ONLY_SELECTED,
+}
+
+enum class CapsuleKind {
+    OTP,
+    PROGRESS,
+    DELIVERY,
+    TAXI,
+    PARCEL,
+    TIMER,
+    MEDIA,
+    CUSTOM_RULE,
+}
+
+data class AppOverrideConfig(
+    val packageName: String,
+    val includedInAllowList: Boolean = false,
+    val excludedFromAllMode: Boolean = false,
+    val customShortTitle: String = "",
+    val showProgressBar: Boolean = true,
+    val hideContentOnLockScreen: Boolean = false,
+    val autoCancelOriginal: Boolean = false,
+)
+
+data class CustomTextRule(
+    val id: String,
+    val name: String,
+    val keyword: String,
+    val statusLabel: String,
+    val progressPercent: Int,
+    val enabled: Boolean = true,
+)
+
+data class BridgeSettings(
+    val serviceEnabled: Boolean = true,
+    val filterMode: FilterMode = FilterMode.ALL_EXCEPT_EXCLUDED,
+    val otpEnabled: Boolean = true,
+    val otpHideOnLockScreen: Boolean = true,
+    val progressEnabled: Boolean = true,
+    val textRulesEnabled: Boolean = true,
+    val mediaTimerEnabled: Boolean = true,
+    val hapticFeedbackEnabled: Boolean = true,
+    val appOverrides: Map<String, AppOverrideConfig> = emptyMap(),
+    val customRules: List<CustomTextRule> = emptyList(),
+) {
+    fun isPackageAllowed(packageName: String): Boolean {
+        val override = appOverrides[packageName]
+        return when (filterMode) {
+            FilterMode.ALL_EXCEPT_EXCLUDED -> override?.excludedFromAllMode != true
+            FilterMode.ONLY_SELECTED -> override?.includedInAllowList == true
+        }
+    }
+
+    fun overrideFor(packageName: String): AppOverrideConfig {
+        return appOverrides[packageName] ?: AppOverrideConfig(packageName = packageName)
+    }
+}
+
+data class IncomingNotificationSnapshot(
+    val sourceKey: String,
+    val packageName: String,
+    val appLabel: String,
+    val title: String,
+    val text: String,
+    val bigText: String = "",
+    val progress: Int = -1,
+    val progressMax: Int = 0,
+    val progressIndeterminate: Boolean = false,
+    val isOngoing: Boolean = false,
+    val isMediaStyle: Boolean = false,
+    val isMediaPlaying: Boolean = false,
+    val usesChronometer: Boolean = false,
+    val isChronometerCountDown: Boolean = false,
+    val whenTimestampMs: Long = 0L,
+    val category: String? = null,
+)
+
+data class CapsulePayload(
+    val sourceKey: String,
+    val packageName: String,
+    val kind: CapsuleKind,
+    val title: String,
+    val subtitle: String,
+    val shortCriticalText: String,
+    val progress: Int? = null,
+    val otpCode: String? = null,
+    val hideOnLockScreen: Boolean = false,
+    val autoExpireMs: Long? = null,
+    val chronometerTargetMs: Long? = null,
+    val isCountdown: Boolean = false,
+    val isPlayingMedia: Boolean? = null,
+    val shouldAutoCancelOriginal: Boolean = false,
+)

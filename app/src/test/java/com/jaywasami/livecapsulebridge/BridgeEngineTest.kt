@@ -1,0 +1,157 @@
+package com.jaywasami.livecapsulebridge
+
+import com.jaywasami.livecapsulebridge.engine.NotificationClassifier
+import com.jaywasami.livecapsulebridge.engine.OtpExtractor
+import com.jaywasami.livecapsulebridge.engine.TextProgressParser
+import com.jaywasami.livecapsulebridge.model.AppOverrideConfig
+import com.jaywasami.livecapsulebridge.model.BridgeSettings
+import com.jaywasami.livecapsulebridge.model.CapsuleKind
+import com.jaywasami.livecapsulebridge.model.CustomTextRule
+import com.jaywasami.livecapsulebridge.model.FilterMode
+import com.jaywasami.livecapsulebridge.model.IncomingNotificationSnapshot
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BridgeEngineTest {
+
+    @Test
+    fun otpExtractor_handlesTraditionalChineseAndEnglish() {
+        assertEquals("482910", OtpExtractor.extract("銀行通知", "您的交易驗證碼為 482910，請於3分鐘內輸入"))
+        assertEquals("884210", OtpExtractor.extract("Google", "G-884210 is your Google verification code."))
+        assertEquals("123456", OtpExtractor.extract("登入通知", "Your security code is 123-456"))
+        assertEquals("5912", OtpExtractor.extract("簡訊", "動態密碼：5912（切勿外洩）"))
+    }
+
+    @Test
+    fun otpExtractor_ignoresNonOtpAndAmountsAndYears() {
+        assertNull(OtpExtractor.extract("刷卡通知", "您於 2026 年消費 NT$1200 元"))
+        assertNull(OtpExtractor.extract("系統通知", "2026 年度帳單已寄出"))
+        assertEquals("739201", OtpExtractor.extract("刷卡驗證", "您消費 NT$1500，本次驗證碼為 739201"))
+    }
+
+    @Test
+    fun textProgressParser_matchesBuiltInDeliveryTaxiParcelAndCountdown() {
+        val delivery = TextProgressParser.parse("外送更新", "外送員已取餐，外送中約 6 分鐘抵達", emptyList())
+        assertNotNull(delivery)
+        assertEquals(CapsuleKind.DELIVERY, delivery!!.kind)
+        assertEquals(72, delivery.progressPercent)
+        assertEquals("剩 6 分", delivery.shortCriticalText)
+
+        val taxi = TextProgressParser.parse("叫車", "司機已抵達上車地點", emptyList())
+        assertNotNull(taxi)
+        assertEquals(CapsuleKind.TAXI, taxi!!.kind)
+        assertEquals(100, taxi.progressPercent)
+
+        val parcel = TextProgressParser.parse("物流", "您的包裹已送達門市", emptyList())
+        assertNotNull(parcel)
+        assertEquals(CapsuleKind.PARCEL, parcel!!.kind)
+        assertEquals(100, parcel.progressPercent)
+
+        val countdown = TextProgressParser.parse("提醒", "剩餘 10 分鐘到達", emptyList())
+        assertNotNull(countdown)
+        assertEquals(CapsuleKind.TIMER, countdown!!.kind)
+        assertEquals("剩 10 分", countdown.shortCriticalText)
+    }
+
+    @Test
+    fun customRules_takePriorityAndRespectEnabledFlag() {
+        val rule = CustomTextRule(
+            id = "r1",
+            name = "咖啡提醒",
+            keyword = "咖啡好了, 取餐通知",
+            statusLabel = "取餐中",
+            progressPercent = 80,
+            enabled = true,
+        )
+        val matched = TextProgressParser.parse("星巴克", "您的咖啡好了請至櫃檯", listOf(rule))
+        assertNotNull(matched)
+        assertEquals(CapsuleKind.CUSTOM_RULE, matched!!.kind)
+        assertEquals("取餐中", matched.statusLabel)
+        assertEquals(80, matched.progressPercent)
+
+        val disabled = TextProgressParser.parse("星巴克", "您的咖啡好了請至櫃檯", listOf(rule.copy(enabled = false)))
+        assertNull(disabled)
+    }
+
+    @Test
+    fun classifier_respectsDualFilterModesAndPerAppOverrides() {
+        val snapshot = IncomingNotificationSnapshot(
+            sourceKey = "k1",
+            packageName = "com.example.shop",
+            appLabel = "購物 App",
+            title = "訂單通知",
+            text = "檔案下載中",
+            progress = 45,
+            progressMax = 100,
+        )
+
+        // 模式 A：全部自動處理，預設允許
+        val defaultSettings = BridgeSettings(filterMode = FilterMode.ALL_EXCEPT_EXCLUDED)
+        val payloadA = NotificationClassifier.classify(snapshot, defaultSettings)
+        assertNotNull(payloadA)
+        assertEquals(45, payloadA!!.progress)
+        assertFalse(payloadA.shouldAutoCancelOriginal)
+
+        // 模式 A 加入排除名單 -> 不轉換
+        val excludedSettings = defaultSettings.copy(
+            appOverrides = mapOf(
+                "com.example.shop" to AppOverrideConfig(
+                    packageName = "com.example.shop",
+                    excludedFromAllMode = true,
+                ),
+            ),
+        )
+        assertNull(NotificationClassifier.classify(snapshot, excludedSettings))
+
+        // 模式 B：只處理手動勾選，未勾選 -> 不轉換
+        val allowListEmpty = BridgeSettings(filterMode = FilterMode.ONLY_SELECTED)
+        assertNull(NotificationClassifier.classify(snapshot, allowListEmpty))
+
+        // 模式 B 手動勾選並套用個別設定（自訂標題、隱藏進度條、鎖定隱藏、自動清原通知）
+        val allowListCustomized = allowListEmpty.copy(
+            appOverrides = mapOf(
+                "com.example.shop" to AppOverrideConfig(
+                    packageName = "com.example.shop",
+                    includedInAllowList = true,
+                    customShortTitle = "我的專屬標題",
+                    showProgressBar = false,
+                    hideContentOnLockScreen = true,
+                    autoCancelOriginal = true,
+                ),
+            ),
+        )
+        val payloadB = NotificationClassifier.classify(snapshot, allowListCustomized)
+        assertNotNull(payloadB)
+        assertEquals("我的專屬標題", payloadB!!.title)
+        assertNull(payloadB.progress)
+        assertTrue(payloadB.hideOnLockScreen)
+        assertTrue(payloadB.shouldAutoCancelOriginal)
+    }
+
+    @Test
+    fun classifier_otpRespectsLockScreenPrivacySetting() {
+        val snapshot = IncomingNotificationSnapshot(
+            sourceKey = "sms1",
+            packageName = "com.samsung.android.messaging",
+            appLabel = "訊息",
+            title = "銀行簡訊",
+            text = "您的登入驗證碼為 918273",
+        )
+        val defaultPayload = NotificationClassifier.classify(snapshot, BridgeSettings())
+        assertNotNull(defaultPayload)
+        assertEquals(CapsuleKind.OTP, defaultPayload!!.kind)
+        assertEquals("918273", defaultPayload.otpCode)
+        assertTrue(defaultPayload.hideOnLockScreen)
+
+        val publicPayload = NotificationClassifier.classify(
+            snapshot,
+            BridgeSettings(otpHideOnLockScreen = false),
+        )
+        assertNotNull(publicPayload)
+        assertFalse(publicPayload!!.hideOnLockScreen)
+    }
+}

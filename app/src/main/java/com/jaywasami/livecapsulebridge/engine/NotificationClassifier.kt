@@ -1,0 +1,152 @@
+package com.jaywasami.livecapsulebridge.engine
+
+import android.app.Notification
+import com.jaywasami.livecapsulebridge.model.BridgeSettings
+import com.jaywasami.livecapsulebridge.model.CapsuleKind
+import com.jaywasami.livecapsulebridge.model.CapsulePayload
+import com.jaywasami.livecapsulebridge.model.IncomingNotificationSnapshot
+
+/**
+ * 通知總分類器：依使用者設定、篩選模式與優先順序，決定是否轉換成三星頂端動態膠囊。
+ */
+object NotificationClassifier {
+
+    const val OTP_AUTO_EXPIRE_MS = 180_000L
+
+    fun classify(
+        snapshot: IncomingNotificationSnapshot,
+        settings: BridgeSettings,
+    ): CapsulePayload? {
+        if (!settings.serviceEnabled) return null
+        if (!settings.isPackageAllowed(snapshot.packageName)) return null
+
+        val override = settings.overrideFor(snapshot.packageName)
+        val combinedBody = listOf(snapshot.text, snapshot.bigText)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .joinToString("\n")
+        val resolvedTitle = override.customShortTitle.ifBlank {
+            snapshot.title.ifBlank { snapshot.appLabel }
+        }
+
+        // 1. 優先偵測驗證碼（OTP）
+        if (settings.otpEnabled) {
+            val otp = OtpExtractor.extract(snapshot.title, combinedBody)
+            if (otp != null) {
+                return CapsulePayload(
+                    sourceKey = "otp:${snapshot.sourceKey}",
+                    packageName = snapshot.packageName,
+                    kind = CapsuleKind.OTP,
+                    title = override.customShortTitle.ifBlank { "${snapshot.appLabel} 驗證碼" },
+                    subtitle = "點一下即可複製驗證碼 $otp",
+                    shortCriticalText = otp,
+                    progress = null,
+                    otpCode = otp,
+                    hideOnLockScreen = settings.otpHideOnLockScreen || override.hideContentOnLockScreen,
+                    autoExpireMs = OTP_AUTO_EXPIRE_MS,
+                    shouldAutoCancelOriginal = override.autoCancelOriginal,
+                )
+            }
+        }
+
+        // 2. 使用者自訂文字規則（最優先於一般進度條與內建規則）
+        if (settings.textRulesEnabled && settings.customRules.any { it.enabled }) {
+            val customMatch = TextProgressParser.parse(
+                title = snapshot.title,
+                body = combinedBody,
+                customRules = settings.customRules,
+            )
+            if (customMatch != null && customMatch.kind == CapsuleKind.CUSTOM_RULE) {
+                return CapsulePayload(
+                    sourceKey = snapshot.sourceKey,
+                    packageName = snapshot.packageName,
+                    kind = CapsuleKind.CUSTOM_RULE,
+                    title = resolvedTitle,
+                    subtitle = customMatch.statusLabel,
+                    shortCriticalText = customMatch.shortCriticalText,
+                    progress = if (override.showProgressBar) customMatch.progressPercent else null,
+                    hideOnLockScreen = override.hideContentOnLockScreen,
+                    shouldAutoCancelOriginal = override.autoCancelOriginal,
+                )
+            }
+        }
+
+        // 3. 系統原生進度條通知
+        if (settings.progressEnabled && snapshot.progressMax > 0 && !snapshot.progressIndeterminate) {
+            val percent = ((snapshot.progress.coerceIn(0, snapshot.progressMax).toFloat() / snapshot.progressMax) * 100f)
+                .toInt()
+                .coerceIn(0, 100)
+            return CapsulePayload(
+                sourceKey = snapshot.sourceKey,
+                packageName = snapshot.packageName,
+                kind = CapsuleKind.PROGRESS,
+                title = resolvedTitle,
+                subtitle = snapshot.text.ifBlank { "進度 $percent%" },
+                shortCriticalText = "$percent%",
+                progress = if (override.showProgressBar) percent else null,
+                hideOnLockScreen = override.hideContentOnLockScreen,
+                shouldAutoCancelOriginal = override.autoCancelOriginal,
+            )
+        }
+
+        // 4. 內建純文字轉進度條（外送、叫車、包裹、文字倒數）
+        if (settings.textRulesEnabled) {
+            val builtInMatch = TextProgressParser.parse(
+                title = snapshot.title,
+                body = combinedBody,
+                customRules = emptyList(),
+            )
+            if (builtInMatch != null) {
+                return CapsulePayload(
+                    sourceKey = snapshot.sourceKey,
+                    packageName = snapshot.packageName,
+                    kind = builtInMatch.kind,
+                    title = resolvedTitle,
+                    subtitle = builtInMatch.statusLabel,
+                    shortCriticalText = builtInMatch.shortCriticalText,
+                    progress = if (override.showProgressBar) builtInMatch.progressPercent else null,
+                    hideOnLockScreen = override.hideContentOnLockScreen,
+                    shouldAutoCancelOriginal = override.autoCancelOriginal,
+                )
+            }
+        }
+
+        // 5. 計時器與倒數通知
+        if (settings.mediaTimerEnabled && (snapshot.usesChronometer || snapshot.category == Notification.CATEGORY_ALARM)) {
+            if (snapshot.whenTimestampMs > 0L) {
+                return CapsulePayload(
+                    sourceKey = snapshot.sourceKey,
+                    packageName = snapshot.packageName,
+                    kind = CapsuleKind.TIMER,
+                    title = resolvedTitle,
+                    subtitle = snapshot.text.ifBlank { if (snapshot.isChronometerCountDown) "計時倒數中" else "計時進行中" },
+                    shortCriticalText = if (snapshot.isChronometerCountDown) "倒數中" else "計時中",
+                    progress = null,
+                    hideOnLockScreen = override.hideContentOnLockScreen,
+                    chronometerTargetMs = snapshot.whenTimestampMs,
+                    isCountdown = snapshot.isChronometerCountDown,
+                    shouldAutoCancelOriginal = override.autoCancelOriginal,
+                )
+            }
+        }
+
+        // 6. 媒體播放通知
+        if (settings.mediaTimerEnabled && (snapshot.isMediaStyle || snapshot.category == Notification.CATEGORY_TRANSPORT)) {
+            val stateLabel = if (snapshot.isMediaPlaying) "播放中" else "已暫停"
+            return CapsulePayload(
+                sourceKey = snapshot.sourceKey,
+                packageName = snapshot.packageName,
+                kind = CapsuleKind.MEDIA,
+                title = resolvedTitle,
+                subtitle = snapshot.text.ifBlank { stateLabel },
+                shortCriticalText = stateLabel,
+                progress = null,
+                hideOnLockScreen = override.hideContentOnLockScreen,
+                isPlayingMedia = snapshot.isMediaPlaying,
+                shouldAutoCancelOriginal = override.autoCancelOriginal,
+            )
+        }
+
+        return null
+    }
+}
