@@ -7,7 +7,11 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.drawable.Icon
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -205,6 +209,7 @@ object LiveCapsuleNotifier {
 
         val builder = Notification.Builder(context, channelId)
             .setSmallIcon(iconFor(payload.kind))
+            .setLargeIcon(resolveLargeIcon(context, payload))
             .setContentTitle(displayTitle)
             .setContentText(displaySubtitle)
             .setShortCriticalText(displayShortText)
@@ -303,6 +308,50 @@ object LiveCapsuleNotifier {
             launchIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+    }
+
+    private fun resolveLargeIcon(context: Context, payload: CapsulePayload): Icon {
+        val isRealOtherApp = payload.packageName.isNotBlank() &&
+            payload.packageName != context.packageName &&
+            !payload.packageName.startsWith("com.example.")
+
+        if (isRealOtherApp) {
+            val appDrawable = runCatching {
+                context.packageManager.getApplicationIcon(payload.packageName)
+            }.getOrNull()
+            if (appDrawable != null) {
+                val sizePx = 96
+                val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(bitmap)
+                appDrawable.setBounds(0, 0, sizePx, sizePx)
+                appDrawable.draw(canvas)
+                return Icon.createWithBitmap(bitmap)
+            }
+        }
+
+        return Icon.createWithBitmap(buildScenarioBadgeBitmap(context, payload.kind))
+    }
+
+    private fun buildScenarioBadgeBitmap(context: Context, kind: CapsuleKind): Bitmap {
+        val sizePx = 96
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = accentColorFor(kind)
+            style = Paint.Style.FILL
+        }
+        val radius = sizePx / 2f
+        canvas.drawCircle(radius, radius, radius, bgPaint)
+
+        val vectorDrawable = context.getDrawable(iconFor(kind))?.mutate()
+        if (vectorDrawable != null) {
+            vectorDrawable.setTint(Color.WHITE)
+            val inset = 22
+            vectorDrawable.setBounds(inset, inset, sizePx - inset, sizePx - inset)
+            vectorDrawable.draw(canvas)
+        }
+        return bitmap
     }
 
     private fun iconFor(kind: CapsuleKind): Int = when (kind) {

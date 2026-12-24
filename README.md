@@ -16,4 +16,4 @@
 - **內建一鍵模擬測試中心**：無需實際等待通知，點一下即可在頂端動態膠囊與鎖定畫面實測每一項功能。
 
 ## 直接下載安裝檔
-正式簽章安裝檔位於本專案的 [`releases/live-capsule-bridge-v1.0.0.apk`](releases/live-capsule-bridge-v1.0.0.apk)。
+正式簽章安裝檔位於本專案的 [`releases/live-capsule-bridge-v1.0.1.apk`](releases/live-capsule-bridge-v1.0.1.apk)。
