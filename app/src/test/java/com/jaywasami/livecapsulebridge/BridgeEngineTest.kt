@@ -154,4 +154,51 @@ class BridgeEngineTest {
         assertNotNull(publicPayload)
         assertFalse(publicPayload!!.hideOnLockScreen)
     }
+
+    @Test
+    fun classifier_handlesOngoingCallsAndOptInBriefMessages() {
+        val callSnapshot = IncomingNotificationSnapshot(
+            sourceKey = "line_call_1",
+            packageName = "jp.naver.line.android",
+            appLabel = "LINE",
+            title = "王小明",
+            text = "語音通話中",
+            isOngoing = true,
+            isCallStyle = true,
+            whenTimestampMs = 1_700_000_000_000L,
+        )
+        val callPayload = NotificationClassifier.classify(callSnapshot, BridgeSettings())
+        assertNotNull(callPayload)
+        assertEquals(CapsuleKind.CALL, callPayload!!.kind)
+        assertEquals("通話中", callPayload.shortCriticalText)
+
+        val chatSnapshot = IncomingNotificationSnapshot(
+            sourceKey = "line_chat_1",
+            packageName = "jp.naver.line.android",
+            appLabel = "LINE",
+            title = "王小明",
+            text = "晚上要吃什麼？",
+            isOngoing = false,
+        )
+        // 預設關閉一般訊息膠囊 -> 不轉換
+        assertNull(NotificationClassifier.classify(chatSnapshot, BridgeSettings()))
+
+        // 使用者在 App 管理幫 LINE 開啟「一般訊息短暫膠囊」-> 轉換並套用自動收起秒數
+        val enabledSettings = BridgeSettings(
+            briefMessageDurationSeconds = 12,
+            appOverrides = mapOf(
+                "jp.naver.line.android" to AppOverrideConfig(
+                    packageName = "jp.naver.line.android",
+                    showGeneralMessagesAsBriefCapsule = true,
+                    hideContentOnLockScreen = true,
+                ),
+            ),
+        )
+        val chatPayload = NotificationClassifier.classify(chatSnapshot, enabledSettings)
+        assertNotNull(chatPayload)
+        assertEquals(CapsuleKind.MESSAGE, chatPayload!!.kind)
+        assertEquals("LINE", chatPayload.shortCriticalText)
+        assertEquals(12_000L, chatPayload.autoExpireMs)
+        assertTrue(chatPayload.hideOnLockScreen)
+    }
 }

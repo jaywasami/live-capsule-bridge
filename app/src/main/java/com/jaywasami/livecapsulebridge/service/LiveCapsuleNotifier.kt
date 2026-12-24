@@ -193,12 +193,14 @@ object LiveCapsuleNotifier {
 
         val displaySubtitle = when {
             masked && payload.kind == CapsuleKind.OTP -> "解鎖後檢視並一鍵複製"
+            masked && payload.kind == CapsuleKind.MESSAGE -> "收到新訊息，解鎖後檢視"
             masked -> "解鎖後檢視詳細內容"
             else -> payload.subtitle
         }
 
         val displayShortText = when {
             masked && payload.kind == CapsuleKind.OTP -> "驗證碼"
+            masked && payload.kind == CapsuleKind.MESSAGE -> "新訊息"
             masked -> "已隱藏"
             else -> payload.shortCriticalText
         }
@@ -236,8 +238,11 @@ object LiveCapsuleNotifier {
             builder.setStyle(progressStyle)
         }
 
-        // 計時器倒數／正數支援
-        if (payload.kind == CapsuleKind.TIMER && payload.chronometerTargetMs != null && !masked) {
+        // 計時器與通話計時支援
+        if ((payload.kind == CapsuleKind.TIMER || payload.kind == CapsuleKind.CALL) &&
+            payload.chronometerTargetMs != null &&
+            !masked
+        ) {
             builder.setWhen(payload.chronometerTargetMs)
             builder.setShowWhen(true)
             builder.setUsesChronometer(true)
@@ -362,6 +367,8 @@ object LiveCapsuleNotifier {
         CapsuleKind.PARCEL -> R.drawable.ic_capsule_parcel
         CapsuleKind.TIMER -> R.drawable.ic_capsule_timer
         CapsuleKind.MEDIA -> R.drawable.ic_capsule_media
+        CapsuleKind.CALL -> R.drawable.ic_capsule_call
+        CapsuleKind.MESSAGE -> R.drawable.ic_capsule_message
         CapsuleKind.CUSTOM_RULE -> R.drawable.ic_capsule_default
     }
 
@@ -373,6 +380,8 @@ object LiveCapsuleNotifier {
         CapsuleKind.PARCEL -> Color.parseColor("#8B5CF6")
         CapsuleKind.TIMER -> Color.parseColor("#EC4899")
         CapsuleKind.MEDIA -> Color.parseColor("#6366F1")
+        CapsuleKind.CALL -> Color.parseColor("#22C55E")
+        CapsuleKind.MESSAGE -> Color.parseColor("#06B6D4")
         CapsuleKind.CUSTOM_RULE -> Color.parseColor("#14B8A6")
     }
 

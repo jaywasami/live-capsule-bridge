@@ -111,7 +111,24 @@ object NotificationClassifier {
             }
         }
 
-        // 5. 計時器與倒數通知
+        // 5. 語音／視訊通話中（LINE、Messenger、Discord、Teams 等）
+        if (settings.callEnabled && snapshot.isOngoing && (snapshot.isCallStyle || snapshot.category == Notification.CATEGORY_CALL)) {
+            return CapsulePayload(
+                sourceKey = snapshot.sourceKey,
+                packageName = snapshot.packageName,
+                kind = CapsuleKind.CALL,
+                title = resolvedTitle,
+                subtitle = snapshot.text.ifBlank { "${snapshot.appLabel} 通話中" },
+                shortCriticalText = "通話中",
+                progress = null,
+                hideOnLockScreen = override.hideContentOnLockScreen,
+                chronometerTargetMs = snapshot.whenTimestampMs.takeIf { it > 0L },
+                isCountdown = false,
+                shouldAutoCancelOriginal = override.autoCancelOriginal,
+            )
+        }
+
+        // 6. 計時器與倒數通知
         if (settings.mediaTimerEnabled && (snapshot.usesChronometer || snapshot.category == Notification.CATEGORY_ALARM)) {
             if (snapshot.whenTimestampMs > 0L) {
                 return CapsulePayload(
@@ -130,7 +147,7 @@ object NotificationClassifier {
             }
         }
 
-        // 6. 媒體播放通知
+        // 7. 媒體播放通知
         if (settings.mediaTimerEnabled && (snapshot.isMediaStyle || snapshot.category == Notification.CATEGORY_TRANSPORT)) {
             val stateLabel = if (snapshot.isMediaPlaying) "播放中" else "已暫停"
             return CapsulePayload(
@@ -145,6 +162,26 @@ object NotificationClassifier {
                 isPlayingMedia = snapshot.isMediaPlaying,
                 shouldAutoCancelOriginal = override.autoCancelOriginal,
             )
+        }
+
+        // 8. 指定 App 的「一般訊息短暫膠囊」（預設關閉，僅對使用者在 App 管理中開啟的 App 生效）
+        if (override.showGeneralMessagesAsBriefCapsule && !snapshot.isOngoing) {
+            val messageText = combinedBody.ifBlank { snapshot.title }
+            if (messageText.isNotBlank()) {
+                val pillLabel = override.customShortTitle.ifBlank { snapshot.appLabel }.take(6)
+                return CapsulePayload(
+                    sourceKey = snapshot.sourceKey,
+                    packageName = snapshot.packageName,
+                    kind = CapsuleKind.MESSAGE,
+                    title = resolvedTitle,
+                    subtitle = combinedBody.ifBlank { "收到新訊息" },
+                    shortCriticalText = pillLabel.ifBlank { "新訊息" },
+                    progress = null,
+                    hideOnLockScreen = override.hideContentOnLockScreen,
+                    autoExpireMs = settings.briefMessageDurationSeconds.coerceIn(5, 30) * 1000L,
+                    shouldAutoCancelOriginal = override.autoCancelOriginal,
+                )
+            }
         }
 
         return null

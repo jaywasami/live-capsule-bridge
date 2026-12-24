@@ -16,6 +16,8 @@ enum class CapsuleKind {
     PARCEL,
     TIMER,
     MEDIA,
+    CALL,
+    MESSAGE,
     CUSTOM_RULE,
 }
 
@@ -27,6 +29,7 @@ data class AppOverrideConfig(
     val showProgressBar: Boolean = true,
     val hideContentOnLockScreen: Boolean = false,
     val autoCancelOriginal: Boolean = false,
+    val showGeneralMessagesAsBriefCapsule: Boolean = false,
 )
 
 data class CustomTextRule(
@@ -46,6 +49,8 @@ data class BridgeSettings(
     val progressEnabled: Boolean = true,
     val textRulesEnabled: Boolean = true,
     val mediaTimerEnabled: Boolean = true,
+    val callEnabled: Boolean = true,
+    val briefMessageDurationSeconds: Int = 12,
     val hapticFeedbackEnabled: Boolean = true,
     val appOverrides: Map<String, AppOverrideConfig> = emptyMap(),
     val customRules: List<CustomTextRule> = emptyList(),
@@ -76,6 +81,7 @@ data class IncomingNotificationSnapshot(
     val isOngoing: Boolean = false,
     val isMediaStyle: Boolean = false,
     val isMediaPlaying: Boolean = false,
+    val isCallStyle: Boolean = false,
     val usesChronometer: Boolean = false,
     val isChronometerCountDown: Boolean = false,
     val whenTimestampMs: Long = 0L,

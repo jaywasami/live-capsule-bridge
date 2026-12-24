@@ -24,12 +24,14 @@ import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.LinearScale
 import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -63,6 +65,8 @@ fun HomeTab(
     onToggleProgress: (Boolean) -> Unit,
     onToggleTextRules: (Boolean) -> Unit,
     onToggleMediaTimer: (Boolean) -> Unit,
+    onToggleCall: (Boolean) -> Unit,
+    onChangeBriefMessageDuration: (Int) -> Unit,
     onToggleHaptic: (Boolean) -> Unit,
     onRequestPostNotification: () -> Unit,
     onOpenListenerSettings: () -> Unit,
@@ -295,6 +299,42 @@ fun HomeTab(
                             onToggleMediaTimer(it)
                         },
                     )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                    FeatureToggleRow(
+                        icon = Icons.Rounded.Phone,
+                        title = "語音／視訊通話中膠囊",
+                        subtitle = "支援 LINE、Messenger、Discord 等通話中持續顯示並計時，掛斷自動消失",
+                        checked = settings.callEnabled,
+                        onCheckedChange = {
+                            haptic()
+                            onToggleCall(it)
+                        },
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "一般訊息短暫膠囊停留時間",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            text = "到「App 管理」點選 LINE 等常用 App 開啟「一般訊息也短暫顯示為膠囊」即可生效，時間到自動收起。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            listOf(5, 12, 20).forEach { seconds ->
+                                FilterChip(
+                                    selected = settings.briefMessageDurationSeconds == seconds,
+                                    onClick = {
+                                        haptic()
+                                        onChangeBriefMessageDuration(seconds)
+                                    },
+                                    label = { Text("${seconds} 秒") },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

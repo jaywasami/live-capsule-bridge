@@ -208,6 +208,7 @@ fun AppsTab(
                 val isAllowed = settings.isPackageAllowed(app.packageName)
                 val override = settings.overrideFor(app.packageName)
                 val customBadges = buildList {
+                    if (override.showGeneralMessagesAsBriefCapsule) add("一般訊息短暫膠囊")
                     if (override.customShortTitle.isNotBlank()) add("自訂標題：${override.customShortTitle}")
                     if (!override.showProgressBar) add("不顯示進度條")
                     if (override.hideContentOnLockScreen) add("鎖定時隱藏內容")
@@ -335,6 +336,18 @@ fun AppsTab(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
+                )
+
+                SheetToggleRow(
+                    title = "一般訊息也短暫顯示為膠囊",
+                    subtitle = "收到聊天或一般推播時在頂端顯示幾秒後自動收起（適合 LINE 等常用 App）",
+                    checked = override.showGeneralMessagesAsBriefCapsule,
+                    onCheckedChange = { checked ->
+                        haptic()
+                        onUpdateAppOverride(selectedApp.packageName) { cfg ->
+                            cfg.copy(showGeneralMessagesAsBriefCapsule = checked)
+                        }
+                    },
                 )
 
                 SheetToggleRow(

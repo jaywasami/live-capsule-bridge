@@ -130,6 +130,10 @@ private fun LiveCapsuleBridgeRoot() {
                     onToggleProgress = { enabled -> prefs.update { it.copy(progressEnabled = enabled) } },
                     onToggleTextRules = { enabled -> prefs.update { it.copy(textRulesEnabled = enabled) } },
                     onToggleMediaTimer = { enabled -> prefs.update { it.copy(mediaTimerEnabled = enabled) } },
+                    onToggleCall = { enabled -> prefs.update { it.copy(callEnabled = enabled) } },
+                    onChangeBriefMessageDuration = { seconds ->
+                        prefs.update { it.copy(briefMessageDurationSeconds = seconds) }
+                    },
                     onToggleHaptic = { enabled -> prefs.update { it.copy(hapticFeedbackEnabled = enabled) } },
                     onRequestPostNotification = {
                         if (permissionStatus.canPostNotifications) {

@@ -87,6 +87,8 @@ class BridgePreferences(context: Context) {
             progressEnabled = prefs.getBoolean(KEY_PROGRESS_ENABLED, true),
             textRulesEnabled = prefs.getBoolean(KEY_TEXT_RULES_ENABLED, true),
             mediaTimerEnabled = prefs.getBoolean(KEY_MEDIA_TIMER_ENABLED, true),
+            callEnabled = prefs.getBoolean(KEY_CALL_ENABLED, true),
+            briefMessageDurationSeconds = prefs.getInt(KEY_BRIEF_MESSAGE_SECONDS, 12).coerceIn(5, 30),
             hapticFeedbackEnabled = prefs.getBoolean(KEY_HAPTIC_ENABLED, true),
             appOverrides = decodeAppOverrides(prefs.getString(KEY_APP_OVERRIDES, null)),
             customRules = decodeCustomRules(prefs.getString(KEY_CUSTOM_RULES, null)),
@@ -102,6 +104,8 @@ class BridgePreferences(context: Context) {
             .putBoolean(KEY_PROGRESS_ENABLED, settings.progressEnabled)
             .putBoolean(KEY_TEXT_RULES_ENABLED, settings.textRulesEnabled)
             .putBoolean(KEY_MEDIA_TIMER_ENABLED, settings.mediaTimerEnabled)
+            .putBoolean(KEY_CALL_ENABLED, settings.callEnabled)
+            .putInt(KEY_BRIEF_MESSAGE_SECONDS, settings.briefMessageDurationSeconds.coerceIn(5, 30))
             .putBoolean(KEY_HAPTIC_ENABLED, settings.hapticFeedbackEnabled)
             .putString(KEY_APP_OVERRIDES, encodeAppOverrides(settings.appOverrides))
             .putString(KEY_CUSTOM_RULES, encodeCustomRules(settings.customRules))
@@ -117,6 +121,8 @@ class BridgePreferences(context: Context) {
         private const val KEY_PROGRESS_ENABLED = "progress_enabled"
         private const val KEY_TEXT_RULES_ENABLED = "text_rules_enabled"
         private const val KEY_MEDIA_TIMER_ENABLED = "media_timer_enabled"
+        private const val KEY_CALL_ENABLED = "call_enabled"
+        private const val KEY_BRIEF_MESSAGE_SECONDS = "brief_message_seconds"
         private const val KEY_HAPTIC_ENABLED = "haptic_enabled"
         private const val KEY_APP_OVERRIDES = "app_overrides_json"
         private const val KEY_CUSTOM_RULES = "custom_rules_json"
@@ -133,6 +139,7 @@ class BridgePreferences(context: Context) {
                         put("showProgressBar", cfg.showProgressBar)
                         put("hideContentOnLockScreen", cfg.hideContentOnLockScreen)
                         put("autoCancelOriginal", cfg.autoCancelOriginal)
+                        put("showGeneralMessagesAsBriefCapsule", cfg.showGeneralMessagesAsBriefCapsule)
                     },
                 )
             }
@@ -158,6 +165,7 @@ class BridgePreferences(context: Context) {
                                     showProgressBar = obj.optBoolean("showProgressBar", true),
                                     hideContentOnLockScreen = obj.optBoolean("hideContentOnLockScreen", false),
                                     autoCancelOriginal = obj.optBoolean("autoCancelOriginal", false),
+                                    showGeneralMessagesAsBriefCapsule = obj.optBoolean("showGeneralMessagesAsBriefCapsule", false),
                                 ),
                             )
                         }

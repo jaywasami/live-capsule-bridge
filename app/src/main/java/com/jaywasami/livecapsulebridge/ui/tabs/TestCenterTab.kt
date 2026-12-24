@@ -309,6 +309,81 @@ fun TestCenterTab(
             }
         }
 
+        // 5.5 模擬 LINE 新訊息（短暫膠囊）與語音通話中
+        item {
+            Card(
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = "模擬 LINE 新訊息與語音通話",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "新訊息膠囊會在 ${settings.briefMessageDurationSeconds} 秒後自動收起；語音通話則會持續計時直到關閉。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        FilledTonalButton(
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                haptic()
+                                LiveCapsuleNotifier.showOrUpdate(
+                                    context = context,
+                                    payload = CapsulePayload(
+                                        sourceKey = "sim:line_msg",
+                                        packageName = "jp.naver.line.android",
+                                        kind = CapsuleKind.MESSAGE,
+                                        title = "王小明（LINE）",
+                                        subtitle = "晚上七點老地方見，別忘了！",
+                                        shortCriticalText = "LINE",
+                                        autoExpireMs = settings.briefMessageDurationSeconds * 1000L,
+                                    ),
+                                )
+                                Toast.makeText(
+                                    context,
+                                    "已送出模擬 LINE 訊息（${settings.briefMessageDurationSeconds} 秒後自動收起）",
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            },
+                        ) {
+                            Text("LINE 新訊息")
+                        }
+                        FilledTonalButton(
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                haptic()
+                                LiveCapsuleNotifier.showOrUpdate(
+                                    context = context,
+                                    payload = CapsulePayload(
+                                        sourceKey = "sim:line_call",
+                                        packageName = "jp.naver.line.android",
+                                        kind = CapsuleKind.CALL,
+                                        title = "王小明",
+                                        subtitle = "LINE 語音通話中",
+                                        shortCriticalText = "通話中",
+                                        chronometerTargetMs = System.currentTimeMillis(),
+                                        isCountdown = false,
+                                    ),
+                                )
+                            },
+                        ) {
+                            Text("LINE 通話中")
+                        }
+                    }
+                }
+            }
+        }
+
         // 6. 自訂規則即時測試盒
         item {
             Card(

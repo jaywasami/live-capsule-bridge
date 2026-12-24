@@ -75,6 +75,8 @@ class LiveCapsuleNotificationListenerService : NotificationListenerService() {
             false
         }
 
+        val isCallStyle = extras?.getString(Notification.EXTRA_TEMPLATE) == "android.app.Notification\$CallStyle"
+
         val appLabel = runCatching {
             val appInfo = packageManager.getApplicationInfo(sbn.packageName, PackageManager.ApplicationInfoFlags.of(0))
             packageManager.getApplicationLabel(appInfo).toString()
@@ -93,6 +95,7 @@ class LiveCapsuleNotificationListenerService : NotificationListenerService() {
             isOngoing = (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0,
             isMediaStyle = isMediaStyle,
             isMediaPlaying = isMediaPlaying,
+            isCallStyle = isCallStyle,
             usesChronometer = usesChronometer,
             isChronometerCountDown = isCountDown,
             whenTimestampMs = notification.`when`,
