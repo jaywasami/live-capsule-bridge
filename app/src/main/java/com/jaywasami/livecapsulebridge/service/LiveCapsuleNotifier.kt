@@ -5,6 +5,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.RemoteInput
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -15,6 +16,8 @@ import android.graphics.drawable.Icon
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.VibrationEffect
+import android.os.VibratorManager
 import com.jaywasami.livecapsulebridge.R
 import com.jaywasami.livecapsulebridge.model.CapsuleKind
 import com.jaywasami.livecapsulebridge.model.CapsulePayload
@@ -38,6 +41,7 @@ object LiveCapsuleNotifier {
         val notificationId: Int,
         val payload: CapsulePayload,
         val contentIntent: PendingIntent?,
+        val replyAction: Notification.Action?,
         val expireRunnable: Runnable?,
     )
 
@@ -90,10 +94,12 @@ object LiveCapsuleNotifier {
         context: Context,
         payload: CapsulePayload,
         contentIntent: PendingIntent? = null,
+        replyAction: Notification.Action? = null,
         forceLocked: Boolean? = null,
     ) {
         ensureChannels(context)
         val notificationId = notificationIdFor(payload.sourceKey)
+        val isBrandNewCapsule = !activeEntries.containsKey(payload.sourceKey)
 
         // 取消舊的自動過期計時器
         activeEntries[payload.sourceKey]?.expireRunnable?.let { mainHandler.removeCallbacks(it) }
@@ -109,6 +115,7 @@ object LiveCapsuleNotifier {
             notificationId = notificationId,
             payload = payload,
             contentIntent = resolvedContentIntent,
+            replyAction = replyAction,
             expireRunnable = expireRunnable,
         )
         publishActiveState()
@@ -119,11 +126,35 @@ object LiveCapsuleNotifier {
             notificationId = notificationId,
             payload = payload,
             contentIntent = resolvedContentIntent,
+            replyAction = replyAction,
             masked = payload.hideOnLockScreen && isLocked,
         )
 
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         manager.notify(notificationId, notification)
+
+        if (isBrandNewCapsule && payload.vibrateOnShow) {
+            triggerGentleVibration(context)
+        }
+    }
+
+    fun buildSimulatedReplyAction(context: Context, sourceKey: String): Notification.Action {
+        val remoteInput = RemoteInput.Builder(CapsuleActionReceiver.KEY_SIMULATED_REPLY_TEXT)
+            .setLabel("直接輸入回覆內容...")
+            .build()
+        val intent = Intent(context, CapsuleActionReceiver::class.java).apply {
+            action = CapsuleActionReceiver.ACTION_SIMULATED_REPLY
+            putExtra(CapsuleActionReceiver.EXTRA_SOURCE_KEY, sourceKey)
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            notificationIdFor(sourceKey) * 10 + 9,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+        )
+        return Notification.Action.Builder(null, "快速回覆", pendingIntent)
+            .addRemoteInput(remoteInput)
+            .build()
     }
 
     fun dismiss(context: Context, sourceKey: String) {
@@ -152,6 +183,7 @@ object LiveCapsuleNotifier {
                     notificationId = entry.notificationId,
                     payload = entry.payload,
                     contentIntent = entry.contentIntent,
+                    replyAction = entry.replyAction,
                     masked = forceLocked,
                 )
                 manager.notify(entry.notificationId, updated)
@@ -168,7 +200,7 @@ object LiveCapsuleNotifier {
             shortCriticalText = if (nextPlaying) "播放中" else "已暫停",
             subtitle = if (nextPlaying) "正在播放模擬音軌" else "已暫停播放",
         )
-        showOrUpdate(context, updated, entry.contentIntent)
+        showOrUpdate(context, updated, entry.contentIntent, entry.replyAction)
         return true
     }
 
@@ -177,6 +209,7 @@ object LiveCapsuleNotifier {
         notificationId: Int,
         payload: CapsulePayload,
         contentIntent: PendingIntent?,
+        replyAction: Notification.Action?,
         masked: Boolean,
     ): Notification {
         val channelId = when (payload.kind) {
@@ -187,7 +220,6 @@ object LiveCapsuleNotifier {
 
         val displayTitle = when {
             masked && payload.kind == CapsuleKind.OTP -> "已收到驗證碼"
-            masked -> payload.title
             else -> payload.title
         }
 
@@ -205,19 +237,21 @@ object LiveCapsuleNotifier {
             else -> payload.shortCriticalText
         }
 
+        val accentColor = resolvedAccentColor(payload)
         val extras = Bundle().apply {
             putBoolean(EXTRA_REQUEST_PROMOTED_ONGOING, true)
         }
 
         val builder = Notification.Builder(context, channelId)
             .setSmallIcon(iconFor(payload.kind))
-            .setLargeIcon(resolveLargeIcon(context, payload))
+            .setLargeIcon(resolveLargeIcon(context, payload, accentColor))
             .setContentTitle(displayTitle)
             .setContentText(displaySubtitle)
             .setShortCriticalText(displayShortText)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setColor(accentColorFor(payload.kind))
+            .setColor(accentColor)
+            .setColorized(payload.customAccentColorHex.isNotBlank())
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .addExtras(extras)
 
@@ -233,7 +267,7 @@ object LiveCapsuleNotifier {
                 .setProgress(clamped)
                 .addProgressSegment(
                     Notification.ProgressStyle.Segment(100)
-                        .setColor(accentColorFor(payload.kind)),
+                        .setColor(accentColor),
                 )
             builder.setStyle(progressStyle)
         }
@@ -249,7 +283,7 @@ object LiveCapsuleNotifier {
             builder.setChronometerCountDown(payload.isCountdown)
         }
 
-        // 互動按鈕
+        // 互動按鈕：驗證碼一鍵複製
         if (payload.kind == CapsuleKind.OTP && !masked && !payload.otpCode.isNullOrBlank()) {
             val copyIntent = Intent(context, CapsuleActionReceiver::class.java).apply {
                 action = CapsuleActionReceiver.ACTION_COPY_OTP
@@ -267,6 +301,12 @@ object LiveCapsuleNotifier {
             )
         }
 
+        // 互動按鈕：直接快速回覆（轉接原 App 回覆框，或模擬回覆框）
+        if (replyAction != null && !masked) {
+            builder.addAction(replyAction)
+        }
+
+        // 互動按鈕：媒體暫停／繼續
         if (payload.kind == CapsuleKind.MEDIA && !masked) {
             val toggleIntent = Intent(context, CapsuleActionReceiver::class.java).apply {
                 action = CapsuleActionReceiver.ACTION_TOGGLE_MEDIA
@@ -302,6 +342,15 @@ object LiveCapsuleNotifier {
         return builder.build()
     }
 
+    private fun triggerGentleVibration(context: Context) {
+        runCatching {
+            val manager = context.getSystemService(VibratorManager::class.java)
+            manager?.defaultVibrator?.vibrate(
+                VibrationEffect.createOneShot(25L, VibrationEffect.DEFAULT_AMPLITUDE),
+            )
+        }
+    }
+
     private fun buildFallbackLaunchIntent(context: Context, packageName: String): PendingIntent {
         val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)
             ?: Intent(context, MainActivity::class.java).apply {
@@ -315,7 +364,7 @@ object LiveCapsuleNotifier {
         )
     }
 
-    private fun resolveLargeIcon(context: Context, payload: CapsulePayload): Icon {
+    private fun resolveLargeIcon(context: Context, payload: CapsulePayload, accentColor: Int): Icon {
         val isRealOtherApp = payload.packageName.isNotBlank() &&
             payload.packageName != context.packageName &&
             !payload.packageName.startsWith("com.example.")
@@ -334,16 +383,16 @@ object LiveCapsuleNotifier {
             }
         }
 
-        return Icon.createWithBitmap(buildScenarioBadgeBitmap(context, payload.kind))
+        return Icon.createWithBitmap(buildScenarioBadgeBitmap(context, payload.kind, accentColor))
     }
 
-    private fun buildScenarioBadgeBitmap(context: Context, kind: CapsuleKind): Bitmap {
+    private fun buildScenarioBadgeBitmap(context: Context, kind: CapsuleKind, accentColor: Int): Bitmap {
         val sizePx = 96
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = accentColorFor(kind)
+            color = accentColor
             style = Paint.Style.FILL
         }
         val radius = sizePx / 2f
@@ -357,6 +406,13 @@ object LiveCapsuleNotifier {
             vectorDrawable.draw(canvas)
         }
         return bitmap
+    }
+
+    private fun resolvedAccentColor(payload: CapsulePayload): Int {
+        if (payload.customAccentColorHex.isNotBlank()) {
+            runCatching { return Color.parseColor(payload.customAccentColorHex) }
+        }
+        return accentColorFor(payload.kind)
     }
 
     private fun iconFor(kind: CapsuleKind): Int = when (kind) {

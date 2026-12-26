@@ -31,13 +31,22 @@ class LiveCapsuleNotificationListenerService : NotificationListenerService() {
         if (sbn.packageName == packageName) return
 
         val prefs = LiveCapsuleBridgeApp.instance.preferences
+        val channelId = sbn.notification.channelId.orEmpty()
+        if (channelId.isNotBlank()) {
+            prefs.recordObservedChannel(sbn.packageName, channelId)
+        }
+
         val snapshot = toSnapshot(sbn)
         val payload = NotificationClassifier.classify(snapshot, prefs.current) ?: return
+
+        val replyAction = sbn.notification.actions
+            ?.firstOrNull { action -> action.remoteInputs?.isNotEmpty() == true }
 
         LiveCapsuleNotifier.showOrUpdate(
             context = this,
             payload = payload,
             contentIntent = sbn.notification.contentIntent,
+            replyAction = replyAction,
         )
 
         if (payload.shouldAutoCancelOriginal && sbn.isClearable) {
@@ -89,6 +98,7 @@ class LiveCapsuleNotificationListenerService : NotificationListenerService() {
             title = title,
             text = text,
             bigText = bigText,
+            channelId = notification.channelId.orEmpty(),
             progress = progress,
             progressMax = progressMax,
             progressIndeterminate = progressIndeterminate,

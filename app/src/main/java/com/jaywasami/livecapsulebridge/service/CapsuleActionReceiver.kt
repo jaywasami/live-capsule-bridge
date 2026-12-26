@@ -1,5 +1,6 @@
 package com.jaywasami.livecapsulebridge.service
 
+import android.app.RemoteInput
 import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -32,6 +33,17 @@ class CapsuleActionReceiver : BroadcastReceiver() {
                 }
             }
 
+            ACTION_SIMULATED_REPLY -> {
+                val remoteResults = RemoteInput.getResultsFromIntent(intent)
+                val replyText = remoteResults?.getCharSequence(KEY_SIMULATED_REPLY_TEXT)?.toString().orEmpty()
+                if (replyText.isNotBlank()) {
+                    Toast.makeText(context, "已快速回覆：「$replyText」", Toast.LENGTH_SHORT).show()
+                }
+                if (sourceKey.isNotBlank()) {
+                    LiveCapsuleNotifier.dismiss(context, sourceKey)
+                }
+            }
+
             ACTION_DISMISS_CAPSULE -> {
                 if (sourceKey.isNotBlank()) {
                     LiveCapsuleNotifier.dismiss(context, sourceKey)
@@ -56,9 +68,11 @@ class CapsuleActionReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_COPY_OTP = "com.jaywasami.livecapsulebridge.ACTION_COPY_OTP"
+        const val ACTION_SIMULATED_REPLY = "com.jaywasami.livecapsulebridge.ACTION_SIMULATED_REPLY"
         const val ACTION_DISMISS_CAPSULE = "com.jaywasami.livecapsulebridge.ACTION_DISMISS_CAPSULE"
         const val ACTION_TOGGLE_MEDIA = "com.jaywasami.livecapsulebridge.ACTION_TOGGLE_MEDIA"
         const val EXTRA_SOURCE_KEY = "extra_source_key"
         const val EXTRA_OTP_CODE = "extra_otp_code"
+        const val KEY_SIMULATED_REPLY_TEXT = "key_simulated_reply_text"
     }
 }

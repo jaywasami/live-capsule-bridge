@@ -30,6 +30,9 @@ data class AppOverrideConfig(
     val hideContentOnLockScreen: Boolean = false,
     val autoCancelOriginal: Boolean = false,
     val showGeneralMessagesAsBriefCapsule: Boolean = false,
+    val customAccentColorHex: String = "",
+    val excludedKeywords: String = "",
+    val excludedChannelIds: Set<String> = emptySet(),
 )
 
 data class CustomTextRule(
@@ -52,8 +55,12 @@ data class BridgeSettings(
     val callEnabled: Boolean = true,
     val briefMessageDurationSeconds: Int = 12,
     val hapticFeedbackEnabled: Boolean = true,
+    val vibrateOnCapsule: Boolean = false,
+    val hideFromRecents: Boolean = false,
+    val globalExcludedKeywords: String = "",
     val appOverrides: Map<String, AppOverrideConfig> = emptyMap(),
     val customRules: List<CustomTextRule> = emptyList(),
+    val observedChannelsByPackage: Map<String, Set<String>> = emptyMap(),
 ) {
     fun isPackageAllowed(packageName: String): Boolean {
         val override = appOverrides[packageName]
@@ -75,6 +82,7 @@ data class IncomingNotificationSnapshot(
     val title: String,
     val text: String,
     val bigText: String = "",
+    val channelId: String = "",
     val progress: Int = -1,
     val progressMax: Int = 0,
     val progressIndeterminate: Boolean = false,
@@ -103,4 +111,6 @@ data class CapsulePayload(
     val isCountdown: Boolean = false,
     val isPlayingMedia: Boolean? = null,
     val shouldAutoCancelOriginal: Boolean = false,
+    val customAccentColorHex: String = "",
+    val vibrateOnShow: Boolean = false,
 )

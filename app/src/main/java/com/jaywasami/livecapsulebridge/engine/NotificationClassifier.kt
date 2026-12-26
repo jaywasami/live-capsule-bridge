@@ -7,7 +7,7 @@ import com.jaywasami.livecapsulebridge.model.CapsulePayload
 import com.jaywasami.livecapsulebridge.model.IncomingNotificationSnapshot
 
 /**
- * 通知總分類器：依使用者設定、篩選模式與優先順序，決定是否轉換成三星頂端動態膠囊。
+ * 通知總分類器：依使用者設定、篩選模式、關鍵字黑名單與通知分類過濾，決定是否轉換成三星頂端動態膠囊。
  */
 object NotificationClassifier {
 
@@ -21,13 +21,30 @@ object NotificationClassifier {
         if (!settings.isPackageAllowed(snapshot.packageName)) return null
 
         val override = settings.overrideFor(snapshot.packageName)
+
+        // 0. 通知分類細部過濾
+        if (snapshot.channelId.isNotBlank() && snapshot.channelId in override.excludedChannelIds) {
+            return null
+        }
+
         val combinedBody = listOf(snapshot.text, snapshot.bigText)
             .filter { it.isNotBlank() }
             .distinct()
             .joinToString("\n")
+        val fullSearchText = "${snapshot.title}\n$combinedBody".lowercase()
+
+        // 0.5 全域與個別 App 關鍵字黑名單（排除廣告、促銷與雜訊）
+        if (matchesExcludedKeywords(fullSearchText, settings.globalExcludedKeywords) ||
+            matchesExcludedKeywords(fullSearchText, override.excludedKeywords)
+        ) {
+            return null
+        }
+
         val resolvedTitle = override.customShortTitle.ifBlank {
             snapshot.title.ifBlank { snapshot.appLabel }
         }
+        val accentHex = override.customAccentColorHex
+        val shouldVibrate = settings.vibrateOnCapsule
 
         // 1. 優先偵測驗證碼（OTP）
         if (settings.otpEnabled) {
@@ -45,6 +62,8 @@ object NotificationClassifier {
                     hideOnLockScreen = settings.otpHideOnLockScreen || override.hideContentOnLockScreen,
                     autoExpireMs = OTP_AUTO_EXPIRE_MS,
                     shouldAutoCancelOriginal = override.autoCancelOriginal,
+                    customAccentColorHex = accentHex,
+                    vibrateOnShow = shouldVibrate,
                 )
             }
         }
@@ -67,6 +86,8 @@ object NotificationClassifier {
                     progress = if (override.showProgressBar) customMatch.progressPercent else null,
                     hideOnLockScreen = override.hideContentOnLockScreen,
                     shouldAutoCancelOriginal = override.autoCancelOriginal,
+                    customAccentColorHex = accentHex,
+                    vibrateOnShow = shouldVibrate,
                 )
             }
         }
@@ -86,6 +107,8 @@ object NotificationClassifier {
                 progress = if (override.showProgressBar) percent else null,
                 hideOnLockScreen = override.hideContentOnLockScreen,
                 shouldAutoCancelOriginal = override.autoCancelOriginal,
+                customAccentColorHex = accentHex,
+                vibrateOnShow = shouldVibrate,
             )
         }
 
@@ -107,6 +130,8 @@ object NotificationClassifier {
                     progress = if (override.showProgressBar) builtInMatch.progressPercent else null,
                     hideOnLockScreen = override.hideContentOnLockScreen,
                     shouldAutoCancelOriginal = override.autoCancelOriginal,
+                    customAccentColorHex = accentHex,
+                    vibrateOnShow = shouldVibrate,
                 )
             }
         }
@@ -125,6 +150,8 @@ object NotificationClassifier {
                 chronometerTargetMs = snapshot.whenTimestampMs.takeIf { it > 0L },
                 isCountdown = false,
                 shouldAutoCancelOriginal = override.autoCancelOriginal,
+                customAccentColorHex = accentHex,
+                vibrateOnShow = shouldVibrate,
             )
         }
 
@@ -143,6 +170,8 @@ object NotificationClassifier {
                     chronometerTargetMs = snapshot.whenTimestampMs,
                     isCountdown = snapshot.isChronometerCountDown,
                     shouldAutoCancelOriginal = override.autoCancelOriginal,
+                    customAccentColorHex = accentHex,
+                    vibrateOnShow = shouldVibrate,
                 )
             }
         }
@@ -161,6 +190,8 @@ object NotificationClassifier {
                 hideOnLockScreen = override.hideContentOnLockScreen,
                 isPlayingMedia = snapshot.isMediaPlaying,
                 shouldAutoCancelOriginal = override.autoCancelOriginal,
+                customAccentColorHex = accentHex,
+                vibrateOnShow = shouldVibrate,
             )
         }
 
@@ -180,10 +211,21 @@ object NotificationClassifier {
                     hideOnLockScreen = override.hideContentOnLockScreen,
                     autoExpireMs = settings.briefMessageDurationSeconds.coerceIn(5, 30) * 1000L,
                     shouldAutoCancelOriginal = override.autoCancelOriginal,
+                    customAccentColorHex = accentHex,
+                    vibrateOnShow = shouldVibrate,
                 )
             }
         }
 
         return null
+    }
+
+    internal fun matchesExcludedKeywords(lowerText: String, rawKeywords: String): Boolean {
+        if (rawKeywords.isBlank() || lowerText.isBlank()) return false
+        val tokens = rawKeywords
+            .split(",", "，", ";", "；", "\n")
+            .map { it.trim().lowercase() }
+            .filter { it.isNotBlank() }
+        return tokens.any { lowerText.contains(it) }
     }
 }

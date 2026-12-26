@@ -337,21 +337,24 @@ fun TestCenterTab(
                             modifier = Modifier.weight(1f),
                             onClick = {
                                 haptic()
+                                val sourceKey = "sim:line_msg"
                                 LiveCapsuleNotifier.showOrUpdate(
                                     context = context,
                                     payload = CapsulePayload(
-                                        sourceKey = "sim:line_msg",
+                                        sourceKey = sourceKey,
                                         packageName = "jp.naver.line.android",
                                         kind = CapsuleKind.MESSAGE,
                                         title = "王小明（LINE）",
                                         subtitle = "晚上七點老地方見，別忘了！",
                                         shortCriticalText = "LINE",
                                         autoExpireMs = settings.briefMessageDurationSeconds * 1000L,
+                                        vibrateOnShow = settings.vibrateOnCapsule,
                                     ),
+                                    replyAction = LiveCapsuleNotifier.buildSimulatedReplyAction(context, sourceKey),
                                 )
                                 Toast.makeText(
                                     context,
-                                    "已送出模擬 LINE 訊息（${settings.briefMessageDurationSeconds} 秒後自動收起）",
+                                    "已送出模擬 LINE 訊息（展開可直接點「快速回覆」，${settings.briefMessageDurationSeconds} 秒自動收起）",
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             },

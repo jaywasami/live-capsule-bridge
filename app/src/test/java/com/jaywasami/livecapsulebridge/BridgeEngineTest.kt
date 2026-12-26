@@ -201,4 +201,56 @@ class BridgeEngineTest {
         assertEquals(12_000L, chatPayload.autoExpireMs)
         assertTrue(chatPayload.hideOnLockScreen)
     }
+
+    @Test
+    fun classifier_respectsKeywordBlocklistChannelFilterAndCustomAccentColor() {
+        val promoMessage = IncomingNotificationSnapshot(
+            sourceKey = "line_promo_1",
+            packageName = "jp.naver.line.android",
+            appLabel = "LINE",
+            title = "官方帳號",
+            text = "限時促銷折價券大方送！",
+            channelId = "line_official_promo",
+            isOngoing = false,
+        )
+
+        val baseSettings = BridgeSettings(
+            vibrateOnCapsule = true,
+            appOverrides = mapOf(
+                "jp.naver.line.android" to AppOverrideConfig(
+                    packageName = "jp.naver.line.android",
+                    showGeneralMessagesAsBriefCapsule = true,
+                    customAccentColorHex = "#22C55E",
+                ),
+            ),
+        )
+
+        // 無過濾時會轉換，且套用自訂顏色與震動設定
+        val allowed = NotificationClassifier.classify(promoMessage, baseSettings)
+        assertNotNull(allowed)
+        assertEquals("#22C55E", allowed!!.customAccentColorHex)
+        assertTrue(allowed.vibrateOnShow)
+
+        // 全域關鍵字排除命中「促銷」 -> 過濾掉
+        val globalBlocked = baseSettings.copy(globalExcludedKeywords = "廣告, 促銷")
+        assertNull(NotificationClassifier.classify(promoMessage, globalBlocked))
+
+        // 單一 App 關鍵字排除命中「官方帳號」 -> 過濾掉
+        val appKeywordBlocked = baseSettings.copy(
+            appOverrides = mapOf(
+                "jp.naver.line.android" to baseSettings.overrideFor("jp.naver.line.android")
+                    .copy(excludedKeywords = "官方帳號"),
+            ),
+        )
+        assertNull(NotificationClassifier.classify(promoMessage, appKeywordBlocked))
+
+        // 通知分類過濾命中 line_official_promo -> 過濾掉
+        val channelBlocked = baseSettings.copy(
+            appOverrides = mapOf(
+                "jp.naver.line.android" to baseSettings.overrideFor("jp.naver.line.android")
+                    .copy(excludedChannelIds = setOf("line_official_promo")),
+            ),
+        )
+        assertNull(NotificationClassifier.classify(promoMessage, channelBlocked))
+    }
 }

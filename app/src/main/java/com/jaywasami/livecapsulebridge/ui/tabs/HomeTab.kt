@@ -20,13 +20,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.FilterAltOff
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.LinearScale
 import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -36,6 +41,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,7 +74,12 @@ fun HomeTab(
     onToggleMediaTimer: (Boolean) -> Unit,
     onToggleCall: (Boolean) -> Unit,
     onChangeBriefMessageDuration: (Int) -> Unit,
+    onChangeGlobalExcludedKeywords: (String) -> Unit,
+    onToggleVibrateOnCapsule: (Boolean) -> Unit,
+    onToggleHideFromRecents: (Boolean) -> Unit,
     onToggleHaptic: (Boolean) -> Unit,
+    onExportBackup: () -> Unit,
+    onImportBackup: () -> Unit,
     onRequestPostNotification: () -> Unit,
     onOpenListenerSettings: () -> Unit,
     onOpenPromotedSettings: () -> Unit,
@@ -339,7 +351,49 @@ fun HomeTab(
             }
         }
 
-        // 手感與 100% 純離線隱私卡片
+        // 全域關鍵字黑名單（過濾廣告與雜訊）
+        item {
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FilterAltOff,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = "全域關鍵字排除（過濾廣告與雜訊）",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Text(
+                        text = "只要通知裡包含這些字，一律不變成頂端動態膠囊（多個請用逗號分隔）。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = settings.globalExcludedKeywords,
+                        onValueChange = onChangeGlobalExcludedKeywords,
+                        placeholder = { Text("例如：廣告, 促銷, 折價券, 抽獎") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                    )
+                }
+            }
+        }
+
+        // 手感、進階體驗與 100% 純離線隱私卡片
         item {
             Card(
                 shape = RoundedCornerShape(24.dp),
@@ -350,8 +404,30 @@ fun HomeTab(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     FeatureToggleRow(
+                        icon = Icons.Rounded.NotificationsActive,
+                        title = "轉成膠囊時輕微震動提醒",
+                        subtitle = "有新膠囊出現時輕震一下（預設關閉，進度更新不重複震動）",
+                        checked = settings.vibrateOnCapsule,
+                        onCheckedChange = {
+                            haptic()
+                            onToggleVibrateOnCapsule(it)
+                        },
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                    FeatureToggleRow(
+                        icon = Icons.Rounded.VisibilityOff,
+                        title = "在「最近使用的應用程式」中隱藏",
+                        subtitle = "滑動多工畫面清理背景時隱藏本 App，避免誤滑關閉",
+                        checked = settings.hideFromRecents,
+                        onCheckedChange = {
+                            haptic()
+                            onToggleHideFromRecents(it)
+                        },
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                    FeatureToggleRow(
                         icon = Icons.Rounded.Vibration,
-                        title = "操作震動回饋",
+                        title = "App 內操作震動回饋",
                         subtitle = "切換開關或點擊卡片時提供輕微細緻震動",
                         checked = settings.hapticFeedbackEnabled,
                         onCheckedChange = {
@@ -359,6 +435,48 @@ fun HomeTab(
                             onToggleHaptic(it)
                         },
                     )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "備份與還原設定（100% 純離線）",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = "可把 App 清單、自訂規則與過濾條件存成檔案留在手機裡，換機或重裝隨時一鍵還原。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            FilledTonalButton(
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    haptic()
+                                    onExportBackup()
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                            ) {
+                                Icon(Icons.Rounded.FileUpload, contentDescription = null)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("匯出設定檔")
+                            }
+                            OutlinedButton(
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    haptic()
+                                    onImportBackup()
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                            ) {
+                                Icon(Icons.Rounded.FileDownload, contentDescription = null)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("匯入設定檔")
+                            }
+                        }
+                    }
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
                     Row(
                         verticalAlignment = Alignment.Top,

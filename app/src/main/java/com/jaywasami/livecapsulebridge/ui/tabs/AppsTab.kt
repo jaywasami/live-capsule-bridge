@@ -2,7 +2,10 @@ package com.jaywasami.livecapsulebridge.ui.tabs
 
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,11 +16,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Card
@@ -41,6 +49,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -54,6 +64,18 @@ import kotlinx.coroutines.withContext
 data class InstalledAppItem(
     val packageName: String,
     val label: String,
+)
+
+private val capsuleColorPresets: List<Pair<String, String>> = listOf(
+    "" to "自動",
+    "#22C55E" to "翠綠",
+    "#2563EB" to "科技藍",
+    "#06B6D4" to "湖水青",
+    "#EC4899" to "桃粉",
+    "#F59E0B" to "琥珀橘",
+    "#8B5CF6" to "質感紫",
+    "#EF4444" to "珊瑚紅",
+    "#14B8A6" to "藍綠",
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -114,7 +136,7 @@ fun AppsTab(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "自由決定哪些 App 要顯示在頂端動態膠囊，點選任一 App 即可微調外觀與隱私。",
+                    text = "自由決定哪些 App 要顯示在頂端動態膠囊，點選任一 App 即可自訂顏色、關鍵字排除與通知分類。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -209,7 +231,10 @@ fun AppsTab(
                 val override = settings.overrideFor(app.packageName)
                 val customBadges = buildList {
                     if (override.showGeneralMessagesAsBriefCapsule) add("一般訊息短暫膠囊")
+                    if (override.customAccentColorHex.isNotBlank()) add("自訂顏色")
                     if (override.customShortTitle.isNotBlank()) add("自訂標題：${override.customShortTitle}")
+                    if (override.excludedKeywords.isNotBlank()) add("已設關鍵字排除")
+                    if (override.excludedChannelIds.isNotEmpty()) add("已過濾 ${override.excludedChannelIds.size} 個分類")
                     if (!override.showProgressBar) add("不顯示進度條")
                     if (override.hideContentOnLockScreen) add("鎖定時隱藏內容")
                     if (override.autoCancelOriginal) add("自動清原通知")
@@ -240,7 +265,7 @@ fun AppsTab(
                             )
                             Text(
                                 text = if (customBadges.isEmpty()) {
-                                    "點此微調標題、進度條與鎖定隱私"
+                                    "點此設定顏色、一般訊息、過濾與隱私"
                                 } else {
                                     customBadges.joinToString("・")
                                 },
@@ -278,11 +303,14 @@ fun AppsTab(
         }
     }
 
-    // 單一 App 個別設定底部面板
+    // 單一 App 個別設定底部面板（可捲動）
     val selectedApp = editingApp
     if (selectedApp != null) {
         val override = settings.overrideFor(selectedApp.packageName)
         val isAllowed = settings.isPackageAllowed(selectedApp.packageName)
+        val observedChannels = settings.observedChannelsByPackage[selectedApp.packageName]
+            .orEmpty()
+            .sorted()
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
         ModalBottomSheet(
@@ -292,8 +320,9 @@ fun AppsTab(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp)
-                    .padding(bottom = 32.dp),
+                    .padding(bottom = 36.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Text(
@@ -323,6 +352,67 @@ fun AppsTab(
                 )
 
                 HorizontalDivider()
+
+                // 自訂膠囊代表顏色
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "自訂膠囊代表顏色",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        capsuleColorPresets.forEach { (hex, label) ->
+                            val isSelected = override.customAccentColorHex.equals(hex, ignoreCase = true)
+                            val swatchColor = if (hex.isBlank()) {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            } else {
+                                Color(android.graphics.Color.parseColor(hex))
+                            }
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.clickable {
+                                    haptic()
+                                    onUpdateAppOverride(selectedApp.packageName) { cfg ->
+                                        cfg.copy(customAccentColorHex = hex)
+                                    }
+                                },
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(swatchColor)
+                                        .border(
+                                            width = if (isSelected) 3.dp else 1.dp,
+                                            color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                                            shape = CircleShape,
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            tint = if (hex.isBlank()) MaterialTheme.colorScheme.onSurface else Color.White,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
 
                 OutlinedTextField(
                     value = override.customShortTitle,
@@ -385,6 +475,60 @@ fun AppsTab(
                         }
                     },
                 )
+
+                HorizontalDivider()
+
+                // 單一 App 關鍵字排除
+                OutlinedTextField(
+                    value = override.excludedKeywords,
+                    onValueChange = { text ->
+                        onUpdateAppOverride(selectedApp.packageName) { cfg ->
+                            cfg.copy(excludedKeywords = text)
+                        }
+                    },
+                    label = { Text("排除此 App 的特定關鍵字（選填）") },
+                    placeholder = { Text("例如：促銷, 廣告, 官方帳號") },
+                    supportingText = { Text("只要通知含這些字就不顯示膠囊，多個請用逗號分隔") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                )
+
+                // 通知分類細部過濾
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "通知分類細部過濾",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    if (observedChannels.isEmpty()) {
+                        Text(
+                            text = "當這個 App 收到通知後，這裡會自動列出它的通知分類，方便你單獨關掉不想看的推播類型。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        observedChannels.forEach { channelId ->
+                            val channelAllowed = channelId !in override.excludedChannelIds
+                            SheetToggleRow(
+                                title = channelId,
+                                subtitle = if (channelAllowed) "允許此分類轉成膠囊" else "已排除此分類",
+                                checked = channelAllowed,
+                                onCheckedChange = { allowed ->
+                                    haptic()
+                                    onUpdateAppOverride(selectedApp.packageName) { cfg ->
+                                        val nextSet = if (allowed) {
+                                            cfg.excludedChannelIds - channelId
+                                        } else {
+                                            cfg.excludedChannelIds + channelId
+                                        }
+                                        cfg.copy(excludedChannelIds = nextSet)
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(4.dp))
             }

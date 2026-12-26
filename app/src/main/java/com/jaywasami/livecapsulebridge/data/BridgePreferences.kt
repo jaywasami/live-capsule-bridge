@@ -41,6 +41,14 @@ class BridgePreferences(context: Context) {
         }
     }
 
+    fun recordObservedChannel(packageName: String, channelId: String) {
+        if (packageName.isBlank() || channelId.isBlank()) return
+        val existing = _settings.value.observedChannelsByPackage[packageName].orEmpty()
+        if (channelId in existing) return
+        val nextMap = _settings.value.observedChannelsByPackage + (packageName to (existing + channelId))
+        update { it.copy(observedChannelsByPackage = nextMap) }
+    }
+
     fun addOrUpdateRule(rule: CustomTextRule) {
         update { current ->
             val normalizedId = rule.id.ifBlank { UUID.randomUUID().toString() }
@@ -74,6 +82,16 @@ class BridgePreferences(context: Context) {
         }
     }
 
+    /** 匯出全部設定為本機純離線 JSON 字串 */
+    fun exportToJson(): String = encodeFullSettings(_settings.value)
+
+    /** 從本機 JSON 字串還原設定 */
+    fun importFromJson(raw: String): Result<Unit> = runCatching {
+        val parsed = decodeFullSettings(raw)
+        saveSettings(parsed)
+        _settings.value = parsed
+    }
+
     private fun loadSettings(): BridgeSettings {
         val modeName = prefs.getString(KEY_FILTER_MODE, FilterMode.ALL_EXCEPT_EXCLUDED.name)
         val filterMode = runCatching { FilterMode.valueOf(modeName ?: "") }
@@ -90,8 +108,12 @@ class BridgePreferences(context: Context) {
             callEnabled = prefs.getBoolean(KEY_CALL_ENABLED, true),
             briefMessageDurationSeconds = prefs.getInt(KEY_BRIEF_MESSAGE_SECONDS, 12).coerceIn(5, 30),
             hapticFeedbackEnabled = prefs.getBoolean(KEY_HAPTIC_ENABLED, true),
+            vibrateOnCapsule = prefs.getBoolean(KEY_VIBRATE_ON_CAPSULE, false),
+            hideFromRecents = prefs.getBoolean(KEY_HIDE_FROM_RECENTS, false),
+            globalExcludedKeywords = prefs.getString(KEY_GLOBAL_EXCLUDED_KEYWORDS, "").orEmpty(),
             appOverrides = decodeAppOverrides(prefs.getString(KEY_APP_OVERRIDES, null)),
             customRules = decodeCustomRules(prefs.getString(KEY_CUSTOM_RULES, null)),
+            observedChannelsByPackage = decodeObservedChannels(prefs.getString(KEY_OBSERVED_CHANNELS, null)),
         )
     }
 
@@ -107,8 +129,12 @@ class BridgePreferences(context: Context) {
             .putBoolean(KEY_CALL_ENABLED, settings.callEnabled)
             .putInt(KEY_BRIEF_MESSAGE_SECONDS, settings.briefMessageDurationSeconds.coerceIn(5, 30))
             .putBoolean(KEY_HAPTIC_ENABLED, settings.hapticFeedbackEnabled)
+            .putBoolean(KEY_VIBRATE_ON_CAPSULE, settings.vibrateOnCapsule)
+            .putBoolean(KEY_HIDE_FROM_RECENTS, settings.hideFromRecents)
+            .putString(KEY_GLOBAL_EXCLUDED_KEYWORDS, settings.globalExcludedKeywords)
             .putString(KEY_APP_OVERRIDES, encodeAppOverrides(settings.appOverrides))
             .putString(KEY_CUSTOM_RULES, encodeCustomRules(settings.customRules))
+            .putString(KEY_OBSERVED_CHANNELS, encodeObservedChannels(settings.observedChannelsByPackage))
             .apply()
     }
 
@@ -124,8 +150,57 @@ class BridgePreferences(context: Context) {
         private const val KEY_CALL_ENABLED = "call_enabled"
         private const val KEY_BRIEF_MESSAGE_SECONDS = "brief_message_seconds"
         private const val KEY_HAPTIC_ENABLED = "haptic_enabled"
+        private const val KEY_VIBRATE_ON_CAPSULE = "vibrate_on_capsule"
+        private const val KEY_HIDE_FROM_RECENTS = "hide_from_recents"
+        private const val KEY_GLOBAL_EXCLUDED_KEYWORDS = "global_excluded_keywords"
         private const val KEY_APP_OVERRIDES = "app_overrides_json"
         private const val KEY_CUSTOM_RULES = "custom_rules_json"
+        private const val KEY_OBSERVED_CHANNELS = "observed_channels_json"
+
+        internal fun encodeFullSettings(settings: BridgeSettings): String {
+            return JSONObject().apply {
+                put("backupVersion", 1)
+                put("serviceEnabled", settings.serviceEnabled)
+                put("filterMode", settings.filterMode.name)
+                put("otpEnabled", settings.otpEnabled)
+                put("otpHideOnLockScreen", settings.otpHideOnLockScreen)
+                put("progressEnabled", settings.progressEnabled)
+                put("textRulesEnabled", settings.textRulesEnabled)
+                put("mediaTimerEnabled", settings.mediaTimerEnabled)
+                put("callEnabled", settings.callEnabled)
+                put("briefMessageDurationSeconds", settings.briefMessageDurationSeconds)
+                put("hapticFeedbackEnabled", settings.hapticFeedbackEnabled)
+                put("vibrateOnCapsule", settings.vibrateOnCapsule)
+                put("hideFromRecents", settings.hideFromRecents)
+                put("globalExcludedKeywords", settings.globalExcludedKeywords)
+                put("appOverrides", JSONArray(encodeAppOverrides(settings.appOverrides)))
+                put("customRules", JSONArray(encodeCustomRules(settings.customRules)))
+            }.toString(2)
+        }
+
+        internal fun decodeFullSettings(raw: String): BridgeSettings {
+            val root = JSONObject(raw)
+            val modeName = root.optString("filterMode", FilterMode.ALL_EXCEPT_EXCLUDED.name)
+            val filterMode = runCatching { FilterMode.valueOf(modeName) }
+                .getOrDefault(FilterMode.ALL_EXCEPT_EXCLUDED)
+            return BridgeSettings(
+                serviceEnabled = root.optBoolean("serviceEnabled", true),
+                filterMode = filterMode,
+                otpEnabled = root.optBoolean("otpEnabled", true),
+                otpHideOnLockScreen = root.optBoolean("otpHideOnLockScreen", true),
+                progressEnabled = root.optBoolean("progressEnabled", true),
+                textRulesEnabled = root.optBoolean("textRulesEnabled", true),
+                mediaTimerEnabled = root.optBoolean("mediaTimerEnabled", true),
+                callEnabled = root.optBoolean("callEnabled", true),
+                briefMessageDurationSeconds = root.optInt("briefMessageDurationSeconds", 12).coerceIn(5, 30),
+                hapticFeedbackEnabled = root.optBoolean("hapticFeedbackEnabled", true),
+                vibrateOnCapsule = root.optBoolean("vibrateOnCapsule", false),
+                hideFromRecents = root.optBoolean("hideFromRecents", false),
+                globalExcludedKeywords = root.optString("globalExcludedKeywords", ""),
+                appOverrides = decodeAppOverrides(root.optJSONArray("appOverrides")?.toString()),
+                customRules = decodeCustomRules(root.optJSONArray("customRules")?.toString()),
+            )
+        }
 
         internal fun encodeAppOverrides(map: Map<String, AppOverrideConfig>): String {
             val array = JSONArray()
@@ -140,6 +215,9 @@ class BridgePreferences(context: Context) {
                         put("hideContentOnLockScreen", cfg.hideContentOnLockScreen)
                         put("autoCancelOriginal", cfg.autoCancelOriginal)
                         put("showGeneralMessagesAsBriefCapsule", cfg.showGeneralMessagesAsBriefCapsule)
+                        put("customAccentColorHex", cfg.customAccentColorHex)
+                        put("excludedKeywords", cfg.excludedKeywords)
+                        put("excludedChannelIds", JSONArray(cfg.excludedChannelIds.toList()))
                     },
                 )
             }
@@ -155,6 +233,15 @@ class BridgePreferences(context: Context) {
                         val obj = array.getJSONObject(i)
                         val pkg = obj.optString("packageName")
                         if (pkg.isNotBlank()) {
+                            val excludedChannels = buildSet {
+                                val chArr = obj.optJSONArray("excludedChannelIds")
+                                if (chArr != null) {
+                                    for (j in 0 until chArr.length()) {
+                                        val ch = chArr.optString(j)
+                                        if (ch.isNotBlank()) add(ch)
+                                    }
+                                }
+                            }
                             put(
                                 pkg,
                                 AppOverrideConfig(
@@ -166,6 +253,9 @@ class BridgePreferences(context: Context) {
                                     hideContentOnLockScreen = obj.optBoolean("hideContentOnLockScreen", false),
                                     autoCancelOriginal = obj.optBoolean("autoCancelOriginal", false),
                                     showGeneralMessagesAsBriefCapsule = obj.optBoolean("showGeneralMessagesAsBriefCapsule", false),
+                                    customAccentColorHex = obj.optString("customAccentColorHex", ""),
+                                    excludedKeywords = obj.optString("excludedKeywords", ""),
+                                    excludedChannelIds = excludedChannels,
                                 ),
                             )
                         }
@@ -215,6 +305,35 @@ class BridgePreferences(context: Context) {
                     }
                 }
             }.getOrDefault(emptyList())
+        }
+
+        internal fun encodeObservedChannels(map: Map<String, Set<String>>): String {
+            val root = JSONObject()
+            map.forEach { (pkg, channels) ->
+                root.put(pkg, JSONArray(channels.toList()))
+            }
+            return root.toString()
+        }
+
+        internal fun decodeObservedChannels(raw: String?): Map<String, Set<String>> {
+            if (raw.isNullOrBlank()) return emptyMap()
+            return runCatching {
+                val root = JSONObject(raw)
+                buildMap {
+                    val keys = root.keys()
+                    while (keys.hasNext()) {
+                        val pkg = keys.next()
+                        val arr = root.optJSONArray(pkg) ?: continue
+                        val set = buildSet {
+                            for (i in 0 until arr.length()) {
+                                val ch = arr.optString(i)
+                                if (ch.isNotBlank()) add(ch)
+                            }
+                        }
+                        if (set.isNotEmpty()) put(pkg, set)
+                    }
+                }
+            }.getOrDefault(emptyMap())
         }
     }
 }

@@ -1,7 +1,9 @@
 package com.jaywasami.livecapsulebridge.ui
 
 import android.Manifest
+import android.app.ActivityManager
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -22,6 +24,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,16 +58,35 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        applyRecentsVisibility(LiveCapsuleBridgeApp.instance.preferences.current.hideFromRecents)
         setContent {
             LiveCapsuleBridgeTheme {
-                LiveCapsuleBridgeRoot()
+                LiveCapsuleBridgeRoot(
+                    onUpdateRecentsVisibility = ::applyRecentsVisibility,
+                )
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyRecentsVisibility(LiveCapsuleBridgeApp.instance.preferences.current.hideFromRecents)
+    }
+
+    private fun applyRecentsVisibility(hidden: Boolean) {
+        runCatching {
+            val am = getSystemService(ActivityManager::class.java)
+            am?.appTasks?.forEach { task ->
+                task.setExcludeFromRecents(hidden)
             }
         }
     }
 }
 
 @Composable
-private fun LiveCapsuleBridgeRoot() {
+private fun LiveCapsuleBridgeRoot(
+    onUpdateRecentsVisibility: (Boolean) -> Unit,
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val prefs = LiveCapsuleBridgeApp.instance.preferences
@@ -76,10 +98,49 @@ private fun LiveCapsuleBridgeRoot() {
     var currentTab by remember { mutableStateOf(BridgeTab.HOME) }
     val haptic = rememberHapticAction(settings.hapticFeedbackEnabled)
 
+    LaunchedEffect(settings.hideFromRecents) {
+        onUpdateRecentsVisibility(settings.hideFromRecents)
+    }
+
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) {
         permissionStatus = PermissionChecker.check(context)
+    }
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            val result = runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(prefs.exportToJson().toByteArray(Charsets.UTF_8))
+                } ?: error("無法寫入檔案")
+            }
+            if (result.isSuccess) {
+                Toast.makeText(context, "已將全部設定備份到手機檔案！", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, "匯出失敗，請再試一次", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            val result = runCatching {
+                val content = context.contentResolver.openInputStream(uri)?.use { input ->
+                    input.readBytes().toString(Charsets.UTF_8)
+                } ?: error("無法讀取檔案")
+                prefs.importFromJson(content).getOrThrow()
+            }
+            if (result.isSuccess) {
+                Toast.makeText(context, "已成功還原全部設定！", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, "檔案格式不正確，無法匯入", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     DisposableEffect(lifecycleOwner) {
@@ -134,7 +195,18 @@ private fun LiveCapsuleBridgeRoot() {
                     onChangeBriefMessageDuration = { seconds ->
                         prefs.update { it.copy(briefMessageDurationSeconds = seconds) }
                     },
+                    onChangeGlobalExcludedKeywords = { keywords ->
+                        prefs.update { it.copy(globalExcludedKeywords = keywords) }
+                    },
+                    onToggleVibrateOnCapsule = { enabled ->
+                        prefs.update { it.copy(vibrateOnCapsule = enabled) }
+                    },
+                    onToggleHideFromRecents = { hidden ->
+                        prefs.update { it.copy(hideFromRecents = hidden) }
+                    },
                     onToggleHaptic = { enabled -> prefs.update { it.copy(hapticFeedbackEnabled = enabled) } },
+                    onExportBackup = { exportBackupLauncher.launch("動態膠囊橋_設定備份.json") },
+                    onImportBackup = { importBackupLauncher.launch(arrayOf("application/json", "*/*")) },
                     onRequestPostNotification = {
                         if (permissionStatus.canPostNotifications) {
                             PermissionChecker.openAppNotificationSettings(context)
