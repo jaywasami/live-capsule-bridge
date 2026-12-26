@@ -22,6 +22,7 @@ import com.jaywasami.livecapsulebridge.R
 import com.jaywasami.livecapsulebridge.model.CapsuleKind
 import com.jaywasami.livecapsulebridge.model.CapsulePayload
 import com.jaywasami.livecapsulebridge.ui.MainActivity
+import com.jaywasami.livecapsulebridge.ui.QuickReplyActivity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -155,6 +156,33 @@ object LiveCapsuleNotifier {
         return Notification.Action.Builder(null, "快速回覆", pendingIntent)
             .addRemoteInput(remoteInput)
             .build()
+    }
+
+    fun sendQuickReply(context: Context, sourceKey: String, message: String): Boolean {
+        val entry = activeEntries[sourceKey] ?: return false
+        if (sourceKey.startsWith("sim:")) {
+            dismiss(context, sourceKey)
+            return true
+        }
+        val action = entry.replyAction ?: return false
+        val remoteInputs = action.remoteInputs
+        if (remoteInputs.isNullOrEmpty() || action.actionIntent == null) return false
+
+        val result = runCatching {
+            val fillInIntent = Intent()
+            val resultsBundle = Bundle().apply {
+                remoteInputs.forEach { input ->
+                    putCharSequence(input.resultKey, message)
+                }
+            }
+            RemoteInput.addResultsToIntent(remoteInputs, fillInIntent, resultsBundle)
+            action.actionIntent.send(context, 0, fillInIntent)
+        }
+        if (result.isSuccess) {
+            dismiss(context, sourceKey)
+            return true
+        }
+        return false
     }
 
     fun dismiss(context: Context, sourceKey: String) {
@@ -301,9 +329,23 @@ object LiveCapsuleNotifier {
             )
         }
 
-        // 互動按鈕：直接快速回覆（轉接原 App 回覆框，或模擬回覆框）
+        // 互動按鈕：專屬浮動「快速回覆」（標準按鈕，三星 Now Bar 展開卡片保證顯示）
         if (replyAction != null && !masked) {
-            builder.addAction(replyAction)
+            val replyIntent = Intent(context, QuickReplyActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(QuickReplyActivity.EXTRA_SOURCE_KEY, payload.sourceKey)
+                putExtra(QuickReplyActivity.EXTRA_TITLE, payload.title)
+                putExtra(QuickReplyActivity.EXTRA_PREVIEW, payload.subtitle)
+            }
+            val replyPending = PendingIntent.getActivity(
+                context,
+                notificationId * 10 + 4,
+                replyIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            builder.addAction(
+                Notification.Action.Builder(null, "快速回覆", replyPending).build(),
+            )
         }
 
         // 互動按鈕：媒體暫停／繼續
