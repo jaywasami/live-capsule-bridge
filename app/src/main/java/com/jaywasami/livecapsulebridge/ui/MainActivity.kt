@@ -190,7 +190,8 @@ private fun LiveCapsuleBridgeRoot(
                     onToggleOtpHideLock = { enabled -> prefs.update { it.copy(otpHideOnLockScreen = enabled) } },
                     onToggleProgress = { enabled -> prefs.update { it.copy(progressEnabled = enabled) } },
                     onToggleTextRules = { enabled -> prefs.update { it.copy(textRulesEnabled = enabled) } },
-                    onToggleMediaTimer = { enabled -> prefs.update { it.copy(mediaTimerEnabled = enabled) } },
+                    onToggleTimer = { enabled -> prefs.update { it.copy(timerEnabled = enabled) } },
+                    onToggleMedia = { enabled -> prefs.update { it.copy(mediaEnabled = enabled) } },
                     onToggleCall = { enabled -> prefs.update { it.copy(callEnabled = enabled) } },
                     onChangeBriefMessageDuration = { seconds ->
                         prefs.update { it.copy(briefMessageDurationSeconds = seconds) }

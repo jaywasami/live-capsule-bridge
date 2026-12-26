@@ -253,4 +253,36 @@ class BridgeEngineTest {
         )
         assertNull(NotificationClassifier.classify(promoMessage, channelBlocked))
     }
+
+    @Test
+    fun classifier_splitsTimerAndMediaTogglesIndependently() {
+        val timerSnapshot = IncomingNotificationSnapshot(
+            sourceKey = "timer_1",
+            packageName = "com.sec.android.app.clockpackage",
+            appLabel = "時鐘",
+            title = "計時器",
+            text = "倒數中",
+            usesChronometer = true,
+            isChronometerCountDown = true,
+            whenTimestampMs = 1_800_000_000_000L,
+        )
+        val mediaSnapshot = IncomingNotificationSnapshot(
+            sourceKey = "media_1",
+            packageName = "com.spotify.music",
+            appLabel = "Spotify",
+            title = "Song Name",
+            text = "Artist",
+            isMediaStyle = true,
+            isMediaPlaying = true,
+        )
+
+        // 預設：計時器開啟、媒體備援關閉（避免跟三星內建音樂重複）
+        val defaults = BridgeSettings()
+        assertNotNull(NotificationClassifier.classify(timerSnapshot, defaults))
+        assertNull(NotificationClassifier.classify(mediaSnapshot, defaults))
+
+        // 手動開啟媒體備援後，媒體也會轉換
+        val withMedia = defaults.copy(mediaEnabled = true)
+        assertEquals(CapsuleKind.MEDIA, NotificationClassifier.classify(mediaSnapshot, withMedia)?.kind)
+    }
 }

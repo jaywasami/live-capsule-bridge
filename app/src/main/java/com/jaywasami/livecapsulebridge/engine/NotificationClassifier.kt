@@ -156,7 +156,7 @@ object NotificationClassifier {
         }
 
         // 6. 計時器與倒數通知
-        if (settings.mediaTimerEnabled && (snapshot.usesChronometer || snapshot.category == Notification.CATEGORY_ALARM)) {
+        if (settings.timerEnabled && (snapshot.usesChronometer || snapshot.category == Notification.CATEGORY_ALARM)) {
             if (snapshot.whenTimestampMs > 0L) {
                 return CapsulePayload(
                     sourceKey = snapshot.sourceKey,
@@ -176,8 +176,8 @@ object NotificationClassifier {
             }
         }
 
-        // 7. 媒體播放通知
-        if (settings.mediaTimerEnabled && (snapshot.isMediaStyle || snapshot.category == Notification.CATEGORY_TRANSPORT)) {
+        // 7. 媒體播放通知（三星內建已支援，預設關閉作為備援）
+        if (settings.mediaEnabled && (snapshot.isMediaStyle || snapshot.category == Notification.CATEGORY_TRANSPORT)) {
             val stateLabel = if (snapshot.isMediaPlaying) "播放中" else "已暫停"
             return CapsulePayload(
                 sourceKey = snapshot.sourceKey,

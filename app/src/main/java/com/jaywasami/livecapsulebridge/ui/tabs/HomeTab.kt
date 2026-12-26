@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -71,7 +72,8 @@ fun HomeTab(
     onToggleOtpHideLock: (Boolean) -> Unit,
     onToggleProgress: (Boolean) -> Unit,
     onToggleTextRules: (Boolean) -> Unit,
-    onToggleMediaTimer: (Boolean) -> Unit,
+    onToggleTimer: (Boolean) -> Unit,
+    onToggleMedia: (Boolean) -> Unit,
     onToggleCall: (Boolean) -> Unit,
     onChangeBriefMessageDuration: (Int) -> Unit,
     onChangeGlobalExcludedKeywords: (String) -> Unit,
@@ -302,13 +304,24 @@ fun HomeTab(
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
                     FeatureToggleRow(
-                        icon = Icons.Rounded.MusicNote,
-                        title = "媒體播放與計時器膠囊強化",
-                        subtitle = "讓正在播放的音樂或倒數計時器常駐在頂端方便操控",
-                        checked = settings.mediaTimerEnabled,
+                        icon = Icons.Rounded.Timer,
+                        title = "計時器與倒數膠囊",
+                        subtitle = "讓進行中的倒數計時器或碼錶常駐在頂端方便查看",
+                        checked = settings.timerEnabled,
                         onCheckedChange = {
                             haptic()
-                            onToggleMediaTimer(it)
+                            onToggleTimer(it)
+                        },
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                    FeatureToggleRow(
+                        icon = Icons.Rounded.MusicNote,
+                        title = "媒體播放膠囊備援",
+                        subtitle = "三星內建已支援音樂膠囊，預設關閉避免重複；若部分音樂或 Podcast 沒顯示再開",
+                        checked = settings.mediaEnabled,
+                        onCheckedChange = {
+                            haptic()
+                            onToggleMedia(it)
                         },
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)

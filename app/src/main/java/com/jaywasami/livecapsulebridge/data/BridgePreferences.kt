@@ -104,7 +104,8 @@ class BridgePreferences(context: Context) {
             otpHideOnLockScreen = prefs.getBoolean(KEY_OTP_HIDE_LOCK, true),
             progressEnabled = prefs.getBoolean(KEY_PROGRESS_ENABLED, true),
             textRulesEnabled = prefs.getBoolean(KEY_TEXT_RULES_ENABLED, true),
-            mediaTimerEnabled = prefs.getBoolean(KEY_MEDIA_TIMER_ENABLED, true),
+            timerEnabled = prefs.getBoolean(KEY_TIMER_ENABLED, true),
+            mediaEnabled = prefs.getBoolean(KEY_MEDIA_ENABLED, false),
             callEnabled = prefs.getBoolean(KEY_CALL_ENABLED, true),
             briefMessageDurationSeconds = prefs.getInt(KEY_BRIEF_MESSAGE_SECONDS, 12).coerceIn(5, 30),
             hapticFeedbackEnabled = prefs.getBoolean(KEY_HAPTIC_ENABLED, true),
@@ -125,7 +126,8 @@ class BridgePreferences(context: Context) {
             .putBoolean(KEY_OTP_HIDE_LOCK, settings.otpHideOnLockScreen)
             .putBoolean(KEY_PROGRESS_ENABLED, settings.progressEnabled)
             .putBoolean(KEY_TEXT_RULES_ENABLED, settings.textRulesEnabled)
-            .putBoolean(KEY_MEDIA_TIMER_ENABLED, settings.mediaTimerEnabled)
+            .putBoolean(KEY_TIMER_ENABLED, settings.timerEnabled)
+            .putBoolean(KEY_MEDIA_ENABLED, settings.mediaEnabled)
             .putBoolean(KEY_CALL_ENABLED, settings.callEnabled)
             .putInt(KEY_BRIEF_MESSAGE_SECONDS, settings.briefMessageDurationSeconds.coerceIn(5, 30))
             .putBoolean(KEY_HAPTIC_ENABLED, settings.hapticFeedbackEnabled)
@@ -146,7 +148,8 @@ class BridgePreferences(context: Context) {
         private const val KEY_OTP_HIDE_LOCK = "otp_hide_lock"
         private const val KEY_PROGRESS_ENABLED = "progress_enabled"
         private const val KEY_TEXT_RULES_ENABLED = "text_rules_enabled"
-        private const val KEY_MEDIA_TIMER_ENABLED = "media_timer_enabled"
+        private const val KEY_TIMER_ENABLED = "timer_enabled"
+        private const val KEY_MEDIA_ENABLED = "media_enabled"
         private const val KEY_CALL_ENABLED = "call_enabled"
         private const val KEY_BRIEF_MESSAGE_SECONDS = "brief_message_seconds"
         private const val KEY_HAPTIC_ENABLED = "haptic_enabled"
@@ -159,14 +162,15 @@ class BridgePreferences(context: Context) {
 
         internal fun encodeFullSettings(settings: BridgeSettings): String {
             return JSONObject().apply {
-                put("backupVersion", 1)
+                put("backupVersion", 2)
                 put("serviceEnabled", settings.serviceEnabled)
                 put("filterMode", settings.filterMode.name)
                 put("otpEnabled", settings.otpEnabled)
                 put("otpHideOnLockScreen", settings.otpHideOnLockScreen)
                 put("progressEnabled", settings.progressEnabled)
                 put("textRulesEnabled", settings.textRulesEnabled)
-                put("mediaTimerEnabled", settings.mediaTimerEnabled)
+                put("timerEnabled", settings.timerEnabled)
+                put("mediaEnabled", settings.mediaEnabled)
                 put("callEnabled", settings.callEnabled)
                 put("briefMessageDurationSeconds", settings.briefMessageDurationSeconds)
                 put("hapticFeedbackEnabled", settings.hapticFeedbackEnabled)
@@ -183,6 +187,7 @@ class BridgePreferences(context: Context) {
             val modeName = root.optString("filterMode", FilterMode.ALL_EXCEPT_EXCLUDED.name)
             val filterMode = runCatching { FilterMode.valueOf(modeName) }
                 .getOrDefault(FilterMode.ALL_EXCEPT_EXCLUDED)
+            val legacyMediaTimer = root.optBoolean("mediaTimerEnabled", true)
             return BridgeSettings(
                 serviceEnabled = root.optBoolean("serviceEnabled", true),
                 filterMode = filterMode,
@@ -190,7 +195,8 @@ class BridgePreferences(context: Context) {
                 otpHideOnLockScreen = root.optBoolean("otpHideOnLockScreen", true),
                 progressEnabled = root.optBoolean("progressEnabled", true),
                 textRulesEnabled = root.optBoolean("textRulesEnabled", true),
-                mediaTimerEnabled = root.optBoolean("mediaTimerEnabled", true),
+                timerEnabled = if (root.has("timerEnabled")) root.optBoolean("timerEnabled", true) else legacyMediaTimer,
+                mediaEnabled = if (root.has("mediaEnabled")) root.optBoolean("mediaEnabled", false) else false,
                 callEnabled = root.optBoolean("callEnabled", true),
                 briefMessageDurationSeconds = root.optInt("briefMessageDurationSeconds", 12).coerceIn(5, 30),
                 hapticFeedbackEnabled = root.optBoolean("hapticFeedbackEnabled", true),
