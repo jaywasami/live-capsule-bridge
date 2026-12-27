@@ -279,7 +279,6 @@ object LiveCapsuleNotifier {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setColor(accentColor)
-            .setColorized(payload.customAccentColorHex.isNotBlank())
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .addExtras(extras)
 

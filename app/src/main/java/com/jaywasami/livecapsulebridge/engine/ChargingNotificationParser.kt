@@ -85,15 +85,18 @@ object ChargingNotificationParser {
             ?: batteryPercent?.coerceIn(0, 100)
 
         val shortEta = extractShortEta(combined)
-        val shortCriticalText = shortEta
-            ?: resolvedPercent?.let { "$it%" }
-            ?: "充電中"
+        val shortCriticalText = when {
+            resolvedPercent != null && shortEta != null -> "$resolvedPercent%・$shortEta"
+            shortEta != null -> "剩 $shortEta"
+            resolvedPercent != null -> "$resolvedPercent%"
+            else -> "充電中"
+        }
 
         val subtitle = buildString {
             if (resolvedPercent != null) append("目前電量 $resolvedPercent%")
             if (shortEta != null) {
                 if (isNotEmpty()) append("・")
-                append("${shortEta}充飽")
+                append("剩 ${shortEta}充飽")
             }
             if (isEmpty()) append(body.ifBlank { title.ifBlank { "充電進行中" } })
         }
@@ -109,19 +112,19 @@ object ChargingNotificationParser {
 
     private fun extractShortEta(text: String): String? {
         hourMinZhRegex.find(text)?.let {
-            return "剩 ${it.groupValues[1]}時${it.groupValues[2]}分"
+            return "${it.groupValues[1]}時${it.groupValues[2]}分"
         }
         hourMinEnRegex.find(text)?.let {
-            return "剩 ${it.groupValues[1]}時${it.groupValues[2]}分"
+            return "${it.groupValues[1]}時${it.groupValues[2]}分"
         }
         hourOnlyZhRegex.find(text)?.let {
-            return "剩 ${it.groupValues[1]}小時"
+            return "${it.groupValues[1]}小時"
         }
         minZhRegex.find(text)?.let {
-            return "剩 ${it.groupValues[1]} 分"
+            return "${it.groupValues[1]}分"
         }
         minEnRegex.find(text)?.let {
-            return "剩 ${it.groupValues[1]} 分"
+            return "${it.groupValues[1]}分"
         }
         return null
     }

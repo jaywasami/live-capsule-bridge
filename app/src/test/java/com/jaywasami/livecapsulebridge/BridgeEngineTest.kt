@@ -318,7 +318,7 @@ class BridgeEngineTest {
         assertEquals(CapsuleKind.CHARGING, p1!!.kind)
         assertEquals("#0EA5E9", p1.customAccentColorHex)
         assertEquals(69, p1.progress)
-        assertEquals("剩 22 分", p1.shortCriticalText)
+        assertEquals("69%・22分", p1.shortCriticalText)
 
         val fast = superFast2.copy(title = "閃電快充", text = "還有 36 分鐘即充飽")
         val p2 = NotificationClassifier.classify(fast, BridgeSettings())
