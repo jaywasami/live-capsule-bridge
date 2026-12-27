@@ -91,6 +91,9 @@ class LiveCapsuleNotificationListenerService : NotificationListenerService() {
             packageManager.getApplicationLabel(appInfo).toString()
         }.getOrDefault(sbn.packageName)
 
+        val isPromotedOngoing = (notification.flags and Notification.FLAG_PROMOTED_ONGOING) != 0 ||
+            extras?.getBoolean("android.requestPromotedOngoing", false) == true
+
         return IncomingNotificationSnapshot(
             sourceKey = sbn.key,
             packageName = sbn.packageName,
@@ -103,6 +106,7 @@ class LiveCapsuleNotificationListenerService : NotificationListenerService() {
             progressMax = progressMax,
             progressIndeterminate = progressIndeterminate,
             isOngoing = (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0,
+            isPromotedOngoing = isPromotedOngoing,
             isMediaStyle = isMediaStyle,
             isMediaPlaying = isMediaPlaying,
             isCallStyle = isCallStyle,

@@ -88,6 +88,7 @@ data class IncomingNotificationSnapshot(
     val progressMax: Int = 0,
     val progressIndeterminate: Boolean = false,
     val isOngoing: Boolean = false,
+    val isPromotedOngoing: Boolean = false,
     val isMediaStyle: Boolean = false,
     val isMediaPlaying: Boolean = false,
     val isCallStyle: Boolean = false,

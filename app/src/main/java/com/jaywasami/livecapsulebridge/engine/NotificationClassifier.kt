@@ -18,6 +18,8 @@ object NotificationClassifier {
         settings: BridgeSettings,
     ): CapsulePayload? {
         if (!settings.serviceEnabled) return null
+        // 避免重複轉換（套娃）：若原通知本身就已經是即時動態膠囊，直接略過
+        if (snapshot.isPromotedOngoing) return null
         if (!settings.isPackageAllowed(snapshot.packageName)) return null
 
         val override = settings.overrideFor(snapshot.packageName)

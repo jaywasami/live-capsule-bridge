@@ -285,4 +285,20 @@ class BridgeEngineTest {
         val withMedia = defaults.copy(mediaEnabled = true)
         assertEquals(CapsuleKind.MEDIA, NotificationClassifier.classify(mediaSnapshot, withMedia)?.kind)
     }
+
+    @Test
+    fun classifier_skipsAlreadyPromotedLiveNotificationsToAvoidDuplicates() {
+        val alreadyPromoted = IncomingNotificationSnapshot(
+            sourceKey = "promoted_1",
+            packageName = "com.jaywasami.mylivestatus",
+            appLabel = "即時狀態提醒",
+            title = "正在複製檔案...",
+            text = "83/84",
+            progress = 83,
+            progressMax = 84,
+            isOngoing = true,
+            isPromotedOngoing = true,
+        )
+        assertNull(NotificationClassifier.classify(alreadyPromoted, BridgeSettings()))
+    }
 }
