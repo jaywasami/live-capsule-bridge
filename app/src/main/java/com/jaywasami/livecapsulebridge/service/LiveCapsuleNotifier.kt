@@ -122,6 +122,14 @@ object LiveCapsuleNotifier {
         publishActiveState()
 
         val isLocked = forceLocked ?: isDeviceLocked(context)
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+
+        // 充電膠囊在鎖定畫面自動暫時讓位給三星原廠充電條，解鎖瞬間立刻恢復出現在左上角
+        if (payload.kind == CapsuleKind.CHARGING && isLocked) {
+            manager.cancel(notificationId)
+            return
+        }
+
         val notification = buildNotification(
             context = context,
             notificationId = notificationId,
@@ -131,7 +139,6 @@ object LiveCapsuleNotifier {
             masked = payload.hideOnLockScreen && isLocked,
         )
 
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
         manager.notify(notificationId, notification)
 
         if (isBrandNewCapsule && payload.vibrateOnShow) {
@@ -205,7 +212,21 @@ object LiveCapsuleNotifier {
     fun refreshAllForLockState(context: Context, forceLocked: Boolean) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         activeEntries.values.forEach { entry ->
-            if (entry.payload.hideOnLockScreen) {
+            if (entry.payload.kind == CapsuleKind.CHARGING) {
+                if (forceLocked) {
+                    manager.cancel(entry.notificationId)
+                } else {
+                    val restored = buildNotification(
+                        context = context,
+                        notificationId = entry.notificationId,
+                        payload = entry.payload,
+                        contentIntent = entry.contentIntent,
+                        replyAction = entry.replyAction,
+                        masked = false,
+                    )
+                    manager.notify(entry.notificationId, restored)
+                }
+            } else if (entry.payload.hideOnLockScreen) {
                 val updated = buildNotification(
                     context = context,
                     notificationId = entry.notificationId,
