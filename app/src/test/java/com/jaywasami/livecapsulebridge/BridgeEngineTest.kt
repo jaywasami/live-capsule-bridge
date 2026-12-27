@@ -301,4 +301,41 @@ class BridgeEngineTest {
         )
         assertNull(NotificationClassifier.classify(alreadyPromoted, BridgeSettings()))
     }
+
+    @Test
+    fun classifier_handlesSamsungChargingSpeedsCustomColorAndDisableToggle() {
+        val superFast2 = IncomingNotificationSnapshot(
+            sourceKey = "chg_1",
+            packageName = "com.android.systemui",
+            appLabel = "系統介面",
+            title = "超快速充電 2.0",
+            text = "69%・還有 22 分鐘即充飽",
+            isOngoing = true,
+            batteryPercent = 69,
+        )
+        val p1 = NotificationClassifier.classify(superFast2, BridgeSettings())
+        assertNotNull(p1)
+        assertEquals(CapsuleKind.CHARGING, p1!!.kind)
+        assertEquals("#0EA5E9", p1.customAccentColorHex)
+        assertEquals(69, p1.progress)
+        assertEquals("剩 22 分", p1.shortCriticalText)
+
+        val fast = superFast2.copy(title = "閃電快充", text = "還有 36 分鐘即充飽")
+        val p2 = NotificationClassifier.classify(fast, BridgeSettings())
+        assertEquals("#14B8A6", p2!!.customAccentColorHex)
+
+        val normal = superFast2.copy(title = "正在充電", text = "還有 50 分鐘即充飽")
+        val p3 = NotificationClassifier.classify(normal, BridgeSettings())
+        assertEquals("#22C55E", p3!!.customAccentColorHex)
+
+        // 自訂顏色覆蓋三星自動快充色
+        val customColor = NotificationClassifier.classify(
+            superFast2,
+            BridgeSettings(chargingColorHex = "#8B5CF6"),
+        )
+        assertEquals("#8B5CF6", customColor!!.customAccentColorHex)
+
+        // 關閉充電膠囊時完全略過，不會誤判成粉紅計時器
+        assertNull(NotificationClassifier.classify(normal, BridgeSettings(chargingEnabled = false)))
+    }
 }

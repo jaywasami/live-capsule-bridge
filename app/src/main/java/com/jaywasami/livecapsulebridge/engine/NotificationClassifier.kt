@@ -70,6 +70,32 @@ object NotificationClassifier {
             }
         }
 
+        // 1.5 三星充電進度膠囊（優先於純文字倒數，避免被誤判成粉紅計時器）
+        if (ChargingNotificationParser.isChargingNotification(snapshot.packageName, snapshot.title, combinedBody)) {
+            if (!settings.chargingEnabled) return null
+            val match = ChargingNotificationParser.parse(
+                title = snapshot.title,
+                body = combinedBody,
+                batteryPercent = snapshot.batteryPercent,
+            )
+            val resolvedColor = settings.chargingColorHex.ifBlank {
+                accentHex.ifBlank { match.samsungSpeedColorHex }
+            }
+            return CapsulePayload(
+                sourceKey = snapshot.sourceKey,
+                packageName = snapshot.packageName,
+                kind = CapsuleKind.CHARGING,
+                title = override.customShortTitle.ifBlank { match.title },
+                subtitle = match.subtitle,
+                shortCriticalText = match.shortCriticalText,
+                progress = if (override.showProgressBar) match.progressPercent else null,
+                hideOnLockScreen = override.hideContentOnLockScreen,
+                shouldAutoCancelOriginal = override.autoCancelOriginal,
+                customAccentColorHex = resolvedColor,
+                vibrateOnShow = shouldVibrate,
+            )
+        }
+
         // 2. 使用者自訂文字規則（最優先於一般進度條與內建規則）
         if (settings.textRulesEnabled && settings.customRules.any { it.enabled }) {
             val customMatch = TextProgressParser.parse(

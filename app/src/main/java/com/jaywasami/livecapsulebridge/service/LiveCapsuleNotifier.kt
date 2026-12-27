@@ -407,7 +407,8 @@ object LiveCapsuleNotifier {
     }
 
     private fun resolveLargeIcon(context: Context, payload: CapsulePayload, accentColor: Int): Icon {
-        val isRealOtherApp = payload.packageName.isNotBlank() &&
+        val isRealOtherApp = payload.kind != CapsuleKind.CHARGING &&
+            payload.packageName.isNotBlank() &&
             payload.packageName != context.packageName &&
             !payload.packageName.startsWith("com.example.")
 
@@ -467,6 +468,7 @@ object LiveCapsuleNotifier {
         CapsuleKind.MEDIA -> R.drawable.ic_capsule_media
         CapsuleKind.CALL -> R.drawable.ic_capsule_call
         CapsuleKind.MESSAGE -> R.drawable.ic_capsule_message
+        CapsuleKind.CHARGING -> R.drawable.ic_capsule_charging
         CapsuleKind.CUSTOM_RULE -> R.drawable.ic_capsule_default
     }
 
@@ -480,6 +482,7 @@ object LiveCapsuleNotifier {
         CapsuleKind.MEDIA -> Color.parseColor("#6366F1")
         CapsuleKind.CALL -> Color.parseColor("#22C55E")
         CapsuleKind.MESSAGE -> Color.parseColor("#06B6D4")
+        CapsuleKind.CHARGING -> Color.parseColor("#22C55E")
         CapsuleKind.CUSTOM_RULE -> Color.parseColor("#14B8A6")
     }
 

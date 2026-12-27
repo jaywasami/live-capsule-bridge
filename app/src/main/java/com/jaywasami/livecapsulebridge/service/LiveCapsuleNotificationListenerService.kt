@@ -94,6 +94,11 @@ class LiveCapsuleNotificationListenerService : NotificationListenerService() {
         val isPromotedOngoing = (notification.flags and Notification.FLAG_PROMOTED_ONGOING) != 0 ||
             extras?.getBoolean("android.requestPromotedOngoing", false) == true
 
+        val batteryPercent = runCatching {
+            val bm = getSystemService(android.os.BatteryManager::class.java)
+            bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
+        }.getOrNull()
+
         return IncomingNotificationSnapshot(
             sourceKey = sbn.key,
             packageName = sbn.packageName,
@@ -114,6 +119,7 @@ class LiveCapsuleNotificationListenerService : NotificationListenerService() {
             isChronometerCountDown = isCountDown,
             whenTimestampMs = notification.`when`,
             category = notification.category,
+            batteryPercent = batteryPercent,
         )
     }
 

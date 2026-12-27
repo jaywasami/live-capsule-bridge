@@ -3,6 +3,9 @@ package com.jaywasami.livecapsulebridge.ui.tabs
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,9 +19,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
@@ -61,6 +67,17 @@ import com.jaywasami.livecapsulebridge.model.CapsulePayload
 import com.jaywasami.livecapsulebridge.service.PermissionStatus
 import com.jaywasami.livecapsulebridge.ui.theme.rememberHapticAction
 
+private val chargingColorOptions: List<Pair<String, String>> = listOf(
+    "" to "三星原色",
+    "#22C55E" to "翠綠",
+    "#14B8A6" to "青綠",
+    "#0EA5E9" to "亮藍",
+    "#2563EB" to "科技藍",
+    "#EC4899" to "桃粉",
+    "#F59E0B" to "琥珀橘",
+    "#8B5CF6" to "質感紫",
+)
+
 @Composable
 fun HomeTab(
     settings: BridgeSettings,
@@ -75,6 +92,8 @@ fun HomeTab(
     onToggleTimer: (Boolean) -> Unit,
     onToggleMedia: (Boolean) -> Unit,
     onToggleCall: (Boolean) -> Unit,
+    onToggleCharging: (Boolean) -> Unit,
+    onChangeChargingColor: (String) -> Unit,
     onChangeBriefMessageDuration: (Int) -> Unit,
     onChangeGlobalExcludedKeywords: (String) -> Unit,
     onToggleVibrateOnCapsule: (Boolean) -> Unit,
@@ -335,6 +354,100 @@ fun HomeTab(
                             onToggleCall(it)
                         },
                     )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                    FeatureToggleRow(
+                        icon = Icons.Rounded.BatteryChargingFull,
+                        title = "充電進度膠囊（專屬閃電圖示）",
+                        subtitle = "關閉後完全交由三星原廠顯示；開啟則在左上角顯示剩餘充飽時間與實際電量",
+                        checked = settings.chargingEnabled,
+                        onCheckedChange = {
+                            haptic()
+                            onToggleCharging(it)
+                        },
+                    )
+                    if (settings.chargingEnabled) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "充電膠囊顏色",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                text = "選「三星原色」會依充電速度自動變色（一般綠／閃電快充青綠／超快充水青藍／2.0 亮藍），也可自訂固定顏色。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                chargingColorOptions.forEach { (hex, label) ->
+                                    val isSelected = settings.chargingColorHex.equals(hex, ignoreCase = true)
+                                    val swatchColor = if (hex.isBlank()) {
+                                        Color(0xFF0EA5E9)
+                                    } else {
+                                        Color(android.graphics.Color.parseColor(hex))
+                                    }
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.clickable {
+                                            haptic()
+                                            onChangeChargingColor(hex)
+                                        },
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(34.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (hex.isBlank()) {
+                                                        Brush.linearGradient(
+                                                            listOf(
+                                                                Color(0xFF22C55E),
+                                                                Color(0xFF14B8A6),
+                                                                Color(0xFF0EA5E9),
+                                                            ),
+                                                        )
+                                                    } else {
+                                                        Brush.linearGradient(listOf(swatchColor, swatchColor))
+                                                    },
+                                                )
+                                                .border(
+                                                    width = if (isSelected) 3.dp else 1.dp,
+                                                    color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                                                    shape = CircleShape,
+                                                ),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            if (isSelected) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Check,
+                                                    contentDescription = null,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(

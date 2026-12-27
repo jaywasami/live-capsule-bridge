@@ -193,6 +193,8 @@ private fun LiveCapsuleBridgeRoot(
                     onToggleTimer = { enabled -> prefs.update { it.copy(timerEnabled = enabled) } },
                     onToggleMedia = { enabled -> prefs.update { it.copy(mediaEnabled = enabled) } },
                     onToggleCall = { enabled -> prefs.update { it.copy(callEnabled = enabled) } },
+                    onToggleCharging = { enabled -> prefs.update { it.copy(chargingEnabled = enabled) } },
+                    onChangeChargingColor = { hex -> prefs.update { it.copy(chargingColorHex = hex) } },
                     onChangeBriefMessageDuration = { seconds ->
                         prefs.update { it.copy(briefMessageDurationSeconds = seconds) }
                     },

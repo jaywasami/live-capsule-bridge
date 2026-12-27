@@ -107,6 +107,8 @@ class BridgePreferences(context: Context) {
             timerEnabled = prefs.getBoolean(KEY_TIMER_ENABLED, true),
             mediaEnabled = prefs.getBoolean(KEY_MEDIA_ENABLED, false),
             callEnabled = prefs.getBoolean(KEY_CALL_ENABLED, true),
+            chargingEnabled = prefs.getBoolean(KEY_CHARGING_ENABLED, true),
+            chargingColorHex = prefs.getString(KEY_CHARGING_COLOR_HEX, "").orEmpty(),
             briefMessageDurationSeconds = prefs.getInt(KEY_BRIEF_MESSAGE_SECONDS, 12).coerceIn(5, 30),
             hapticFeedbackEnabled = prefs.getBoolean(KEY_HAPTIC_ENABLED, true),
             vibrateOnCapsule = prefs.getBoolean(KEY_VIBRATE_ON_CAPSULE, false),
@@ -129,6 +131,8 @@ class BridgePreferences(context: Context) {
             .putBoolean(KEY_TIMER_ENABLED, settings.timerEnabled)
             .putBoolean(KEY_MEDIA_ENABLED, settings.mediaEnabled)
             .putBoolean(KEY_CALL_ENABLED, settings.callEnabled)
+            .putBoolean(KEY_CHARGING_ENABLED, settings.chargingEnabled)
+            .putString(KEY_CHARGING_COLOR_HEX, settings.chargingColorHex)
             .putInt(KEY_BRIEF_MESSAGE_SECONDS, settings.briefMessageDurationSeconds.coerceIn(5, 30))
             .putBoolean(KEY_HAPTIC_ENABLED, settings.hapticFeedbackEnabled)
             .putBoolean(KEY_VIBRATE_ON_CAPSULE, settings.vibrateOnCapsule)
@@ -151,6 +155,8 @@ class BridgePreferences(context: Context) {
         private const val KEY_TIMER_ENABLED = "timer_enabled"
         private const val KEY_MEDIA_ENABLED = "media_enabled"
         private const val KEY_CALL_ENABLED = "call_enabled"
+        private const val KEY_CHARGING_ENABLED = "charging_enabled"
+        private const val KEY_CHARGING_COLOR_HEX = "charging_color_hex"
         private const val KEY_BRIEF_MESSAGE_SECONDS = "brief_message_seconds"
         private const val KEY_HAPTIC_ENABLED = "haptic_enabled"
         private const val KEY_VIBRATE_ON_CAPSULE = "vibrate_on_capsule"
@@ -162,7 +168,7 @@ class BridgePreferences(context: Context) {
 
         internal fun encodeFullSettings(settings: BridgeSettings): String {
             return JSONObject().apply {
-                put("backupVersion", 2)
+                put("backupVersion", 3)
                 put("serviceEnabled", settings.serviceEnabled)
                 put("filterMode", settings.filterMode.name)
                 put("otpEnabled", settings.otpEnabled)
@@ -172,6 +178,8 @@ class BridgePreferences(context: Context) {
                 put("timerEnabled", settings.timerEnabled)
                 put("mediaEnabled", settings.mediaEnabled)
                 put("callEnabled", settings.callEnabled)
+                put("chargingEnabled", settings.chargingEnabled)
+                put("chargingColorHex", settings.chargingColorHex)
                 put("briefMessageDurationSeconds", settings.briefMessageDurationSeconds)
                 put("hapticFeedbackEnabled", settings.hapticFeedbackEnabled)
                 put("vibrateOnCapsule", settings.vibrateOnCapsule)
@@ -198,6 +206,8 @@ class BridgePreferences(context: Context) {
                 timerEnabled = if (root.has("timerEnabled")) root.optBoolean("timerEnabled", true) else legacyMediaTimer,
                 mediaEnabled = if (root.has("mediaEnabled")) root.optBoolean("mediaEnabled", false) else false,
                 callEnabled = root.optBoolean("callEnabled", true),
+                chargingEnabled = root.optBoolean("chargingEnabled", true),
+                chargingColorHex = root.optString("chargingColorHex", ""),
                 briefMessageDurationSeconds = root.optInt("briefMessageDurationSeconds", 12).coerceIn(5, 30),
                 hapticFeedbackEnabled = root.optBoolean("hapticFeedbackEnabled", true),
                 vibrateOnCapsule = root.optBoolean("vibrateOnCapsule", false),

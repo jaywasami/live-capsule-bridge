@@ -18,6 +18,7 @@ enum class CapsuleKind {
     MEDIA,
     CALL,
     MESSAGE,
+    CHARGING,
     CUSTOM_RULE,
 }
 
@@ -54,6 +55,8 @@ data class BridgeSettings(
     val timerEnabled: Boolean = true,
     val mediaEnabled: Boolean = false,
     val callEnabled: Boolean = true,
+    val chargingEnabled: Boolean = true,
+    val chargingColorHex: String = "",
     val briefMessageDurationSeconds: Int = 12,
     val hapticFeedbackEnabled: Boolean = true,
     val vibrateOnCapsule: Boolean = false,
@@ -96,6 +99,7 @@ data class IncomingNotificationSnapshot(
     val isChronometerCountDown: Boolean = false,
     val whenTimestampMs: Long = 0L,
     val category: String? = null,
+    val batteryPercent: Int? = null,
 )
 
 data class CapsulePayload(

@@ -60,6 +60,7 @@ fun TestCenterTab(
 
     var downloadStep by remember { mutableIntStateOf(0) }
     var deliveryStep by remember { mutableIntStateOf(0) }
+    var chargingStep by remember { mutableIntStateOf(0) }
     var customTestText by remember { mutableStateOf("") }
 
     LazyColumn(
@@ -107,6 +108,39 @@ fun TestCenterTab(
                         ),
                     )
                     Toast.makeText(context, "已送出模擬驗證碼 $code，請看頂端膠囊", Toast.LENGTH_SHORT).show()
+                },
+            )
+        }
+
+        // 1.5 模擬充電膠囊（自動切換三星快充原色或你的自訂色）
+        item {
+            val chargingSamples = listOf(
+                Triple("正在充電", "69%・還有 48 分鐘即充飽", "一般充電（翠綠）"),
+                Triple("閃電快充", "69%・還有 35 分鐘即充飽", "閃電快充（青綠）"),
+                Triple("超快速充電 2.0", "69%・還有 22 分鐘即充飽", "超快充 2.0（亮藍）"),
+            )
+            val (sampleTitle, sampleBody, sampleLabel) = chargingSamples[chargingStep % chargingSamples.size]
+            SimulationCard(
+                icon = Icons.Rounded.Timer,
+                title = "模擬充電進度膠囊（三星快充配色）",
+                description = "連續點擊會依序切換：一般充電（綠）→ 閃電快充（青綠）→ 超快充 2.0（亮藍）；若你在總覽頁有指定顏色則會套用自訂色。",
+                buttonLabel = "模擬：$sampleLabel",
+                onClick = {
+                    haptic()
+                    val snapshot = IncomingNotificationSnapshot(
+                        sourceKey = "sim:charging",
+                        packageName = "com.android.systemui",
+                        appLabel = "系統介面",
+                        title = sampleTitle,
+                        text = sampleBody,
+                        isOngoing = true,
+                        batteryPercent = 69,
+                    )
+                    NotificationClassifier.classify(
+                        snapshot = snapshot,
+                        settings = settings.copy(serviceEnabled = true, chargingEnabled = true),
+                    )?.let { LiveCapsuleNotifier.showOrUpdate(context, it) }
+                    chargingStep = (chargingStep + 1) % chargingSamples.size
                 },
             )
         }
