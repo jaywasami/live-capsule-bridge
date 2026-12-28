@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.jaywasami.livecapsulebridge.BuildConfig
 import com.jaywasami.livecapsulebridge.model.BridgeSettings
 import com.jaywasami.livecapsulebridge.model.CapsulePayload
 import com.jaywasami.livecapsulebridge.service.PermissionStatus
@@ -116,11 +117,29 @@ fun HomeTab(
         // 頂端標題與即時膠囊預覽
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "動態膠囊橋",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "動態膠囊橋",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = "v${BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
                 Text(
                     text = "把日常通知變成三星頂端一目了然的即時膠囊",
                     style = MaterialTheme.typography.bodyMedium,
@@ -624,6 +643,11 @@ fun HomeTab(
                                 text = "本 App 完全沒有網路權限，不會連網、不留存任何通知紀錄，也不會上傳雲端備份。",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = "目前版本：v${BuildConfig.VERSION_NAME}（三星純離線版）",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
