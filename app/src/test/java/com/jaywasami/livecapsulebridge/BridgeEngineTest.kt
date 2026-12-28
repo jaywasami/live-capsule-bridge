@@ -338,4 +338,19 @@ class BridgeEngineTest {
         // 關閉充電膠囊時完全略過，不會誤判成粉紅計時器
         assertNull(NotificationClassifier.classify(normal, BridgeSettings(chargingEnabled = false)))
     }
+
+    @Test
+    fun classifier_ignoresStaticUpcomingAlarmReminders() {
+        val upcomingAlarm = IncomingNotificationSnapshot(
+            sourceKey = "alarm_upcoming_1",
+            packageName = "com.sec.android.app.clockpackage",
+            appLabel = "時鐘",
+            title = "關閉即將響鈴的鬧鐘嗎？",
+            text = "上班\n上午 8:59",
+            usesChronometer = false,
+            whenTimestampMs = 1_800_000_000_000L,
+            category = "alarm",
+        )
+        assertNull(NotificationClassifier.classify(upcomingAlarm, BridgeSettings()))
+    }
 }

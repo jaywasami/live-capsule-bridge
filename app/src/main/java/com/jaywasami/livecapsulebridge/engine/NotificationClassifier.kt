@@ -183,8 +183,8 @@ object NotificationClassifier {
             )
         }
 
-        // 6. 計時器與倒數通知
-        if (settings.timerEnabled && (snapshot.usesChronometer || snapshot.category == Notification.CATEGORY_ALARM)) {
+        // 6. 計時器與倒數通知（僅限真正正在倒數或跑碼錶的通知，排除「即將響鈴的鬧鐘」這類靜態提醒）
+        if (settings.timerEnabled && snapshot.usesChronometer) {
             if (snapshot.whenTimestampMs > 0L) {
                 return CapsulePayload(
                     sourceKey = snapshot.sourceKey,
