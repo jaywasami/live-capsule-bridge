@@ -353,4 +353,25 @@ class BridgeEngineTest {
         )
         assertNull(NotificationClassifier.classify(upcomingAlarm, BridgeSettings()))
     }
+
+    @Test
+    fun classifier_autoExpiresCompletedProgressAfter3Seconds() {
+        val downloading = IncomingNotificationSnapshot(
+            sourceKey = "chrome_dl_1",
+            packageName = "com.android.chrome",
+            appLabel = "Chrome",
+            title = "日報表.pdf",
+            text = "已下載：5 KB，總大小：10 KB",
+            progress = 50,
+            progressMax = 100,
+        )
+        val inProgress = NotificationClassifier.classify(downloading, BridgeSettings())
+        assertNotNull(inProgress)
+        assertNull(inProgress!!.autoExpireMs)
+
+        val finished = downloading.copy(progress = 100, text = "已下載：10 KB，總大小：10 KB")
+        val completed = NotificationClassifier.classify(finished, BridgeSettings())
+        assertNotNull(completed)
+        assertEquals(NotificationClassifier.COMPLETED_PROGRESS_AUTO_EXPIRE_MS, completed!!.autoExpireMs)
+    }
 }

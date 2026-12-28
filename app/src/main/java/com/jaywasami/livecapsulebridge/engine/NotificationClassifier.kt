@@ -12,6 +12,7 @@ import com.jaywasami.livecapsulebridge.model.IncomingNotificationSnapshot
 object NotificationClassifier {
 
     const val OTP_AUTO_EXPIRE_MS = 180_000L
+    const val COMPLETED_PROGRESS_AUTO_EXPIRE_MS = 3_000L
 
     fun classify(
         snapshot: IncomingNotificationSnapshot,
@@ -120,7 +121,7 @@ object NotificationClassifier {
             }
         }
 
-        // 3. 系統原生進度條通知
+        // 3. 系統原生進度條通知（達 100% 後停留 3 秒自動消失，不殘留）
         if (settings.progressEnabled && snapshot.progressMax > 0 && !snapshot.progressIndeterminate) {
             val percent = ((snapshot.progress.coerceIn(0, snapshot.progressMax).toFloat() / snapshot.progressMax) * 100f)
                 .toInt()
@@ -130,10 +131,11 @@ object NotificationClassifier {
                 packageName = snapshot.packageName,
                 kind = CapsuleKind.PROGRESS,
                 title = resolvedTitle,
-                subtitle = snapshot.text.ifBlank { "進度 $percent%" },
+                subtitle = snapshot.text.ifBlank { if (percent >= 100) "已完成" else "進度 $percent%" },
                 shortCriticalText = "$percent%",
                 progress = if (override.showProgressBar) percent else null,
                 hideOnLockScreen = override.hideContentOnLockScreen,
+                autoExpireMs = if (percent >= 100) COMPLETED_PROGRESS_AUTO_EXPIRE_MS else null,
                 shouldAutoCancelOriginal = override.autoCancelOriginal,
                 customAccentColorHex = accentHex,
                 vibrateOnShow = shouldVibrate,

@@ -163,9 +163,10 @@ fun TestCenterTab(
                             packageName = context.packageName,
                             kind = CapsuleKind.PROGRESS,
                             title = "旅遊相簿備份.zip",
-                            subtitle = if (nextPercent >= 100) "下載完成！" else "正在下載中 ($nextPercent%)",
+                            subtitle = if (nextPercent >= 100) "下載完成！（3 秒後自動消失）" else "正在下載中 ($nextPercent%)",
                             shortCriticalText = "$nextPercent%",
                             progress = nextPercent,
+                            autoExpireMs = if (nextPercent >= 100) NotificationClassifier.COMPLETED_PROGRESS_AUTO_EXPIRE_MS else null,
                         ),
                     )
                     downloadStep = (downloadStep + 1) % steps.size

@@ -37,7 +37,12 @@ class LiveCapsuleNotificationListenerService : NotificationListenerService() {
         }
 
         val snapshot = toSnapshot(sbn)
-        val payload = NotificationClassifier.classify(snapshot, prefs.current) ?: return
+        val payload = NotificationClassifier.classify(snapshot, prefs.current)
+        if (payload == null) {
+            // 若原通知從「下載中」更新成「下載完成（已無進度條）」，立刻清除原本殘留的進度膠囊
+            LiveCapsuleNotifier.dismiss(this, sbn.key)
+            return
+        }
 
         val replyAction = sbn.notification.actions
             ?.firstOrNull { action -> action.remoteInputs?.isNotEmpty() == true }
