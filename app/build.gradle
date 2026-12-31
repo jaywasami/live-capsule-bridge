@@ -29,8 +29,8 @@ android {
         applicationId = "com.jaywasami.livecapsulebridge"
         minSdk = 36
         targetSdk = 36
-        versionCode = 125
-        versionName = "1.2.5"
+        versionCode = 126
+        versionName = "1.2.6"
     }
 
     buildTypes {

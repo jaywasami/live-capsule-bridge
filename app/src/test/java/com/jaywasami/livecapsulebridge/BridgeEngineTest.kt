@@ -374,4 +374,29 @@ class BridgeEngineTest {
         assertNotNull(completed)
         assertEquals(NotificationClassifier.COMPLETED_PROGRESS_AUTO_EXPIRE_MS, completed!!.autoExpireMs)
     }
+
+    @Test
+    fun classifier_bankSmsOtpIsNeverMisclassifiedAsDelivery() {
+        val bankSms = IncomingNotificationSnapshot(
+            sourceKey = "sms_bank_1",
+            packageName = "com.google.android.apps.messaging",
+            appLabel = "訊息",
+            title = "0961238300",
+            text = "【國泰世華】您的認證密碼為【583921】，簡訊已送達請於3分鐘內輸入。",
+        )
+        val otpPayload = NotificationClassifier.classify(bankSms, BridgeSettings())
+        assertNotNull(otpPayload)
+        assertEquals(CapsuleKind.OTP, otpPayload!!.kind)
+        assertEquals("583921", otpPayload.otpCode)
+
+        // 不含驗證碼但含「已送達」的一般簡訊，絕不能誤判成「餐點已送達」
+        val plainSms = IncomingNotificationSnapshot(
+            sourceKey = "sms_plain_1",
+            packageName = "com.google.android.apps.messaging",
+            appLabel = "訊息",
+            title = "0961238300",
+            text = "提醒您，您的銀行通知已送達電子信箱。",
+        )
+        assertNull(NotificationClassifier.classify(plainSms, BridgeSettings()))
+    }
 }

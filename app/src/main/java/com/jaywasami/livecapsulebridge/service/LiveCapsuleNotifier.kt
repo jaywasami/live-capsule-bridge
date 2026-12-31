@@ -199,6 +199,35 @@ object LiveCapsuleNotifier {
         publishActiveState()
     }
 
+    fun dismissByPackageAndKind(context: Context, packageName: String, kind: CapsuleKind) {
+        val keysToRemove = activeEntries.entries
+            .filter { (_, entry) ->
+                !entry.payload.sourceKey.startsWith("sim:") &&
+                    entry.payload.packageName == packageName &&
+                    entry.payload.kind == kind
+            }
+            .map { it.key }
+        keysToRemove.forEach { dismiss(context, it) }
+    }
+
+    fun hasActiveRealCall(): Boolean {
+        return activeEntries.values.any { entry ->
+            !entry.payload.sourceKey.startsWith("sim:") && entry.payload.kind == CapsuleKind.CALL
+        }
+    }
+
+    fun pruneMissingSourceKeys(context: Context, activeNotificationKeys: Set<String>) {
+        val staleKeys = activeEntries.entries
+            .filter { (key, entry) ->
+                !key.startsWith("sim:") &&
+                    entry.payload.kind != CapsuleKind.OTP &&
+                    entry.payload.kind != CapsuleKind.MESSAGE &&
+                    key !in activeNotificationKeys
+            }
+            .map { it.key }
+        staleKeys.forEach { dismiss(context, it) }
+    }
+
     fun dismissAll(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
         activeEntries.values.forEach { entry ->

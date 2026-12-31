@@ -34,10 +34,10 @@ object TextProgressParser {
             progressPercent = 100,
         ),
 
-        // 外送（由後段到前段比對，避免「即將送達」被較早階段搶走）
+        // 外送（由後段到前段比對，避免「即將送達」被較早階段搶走；不使用過於寬泛的單詞「已送達」以免誤判簡訊）
         BuiltInRule(
             kind = CapsuleKind.DELIVERY,
-            keywords = listOf("餐點已送達", "外送完成", "已送達", "order delivered", "has been delivered"),
+            keywords = listOf("餐點已送達", "外送已送達", "外送完成", "美食已送達", "order delivered", "food delivered"),
             statusLabel = "餐點已送達",
             shortLabel = "已送達",
             progressPercent = 100,
