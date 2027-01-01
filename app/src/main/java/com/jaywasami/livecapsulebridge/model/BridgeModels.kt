@@ -67,15 +67,26 @@ data class BridgeSettings(
     val observedChannelsByPackage: Map<String, Set<String>> = emptyMap(),
 ) {
     fun isPackageAllowed(packageName: String): Boolean {
-        val override = appOverrides[packageName]
+        val override = overrideFor(packageName)
         return when (filterMode) {
-            FilterMode.ALL_EXCEPT_EXCLUDED -> override?.excludedFromAllMode != true
-            FilterMode.ONLY_SELECTED -> override?.includedInAllowList == true
+            FilterMode.ALL_EXCEPT_EXCLUDED -> !override.excludedFromAllMode
+            FilterMode.ONLY_SELECTED -> override.includedInAllowList
         }
     }
 
     fun overrideFor(packageName: String): AppOverrideConfig {
-        return appOverrides[packageName] ?: AppOverrideConfig(packageName = packageName)
+        return appOverrides[packageName] ?: AppOverrideConfig(
+            packageName = packageName,
+            excludedFromAllMode = packageName in DEFAULT_EXCLUDED_PACKAGES,
+        )
+    }
+
+    companion object {
+        /** 預設排除的三星系統自動化工具（模式與日常行程、Routines+），避免執行動作清單時跳出膠囊 */
+        val DEFAULT_EXCLUDED_PACKAGES = setOf(
+            "com.samsung.android.app.routines",
+            "com.samsung.android.routineplus",
+        )
     }
 }
 

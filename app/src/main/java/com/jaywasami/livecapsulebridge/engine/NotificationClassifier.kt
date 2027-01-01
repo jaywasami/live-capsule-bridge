@@ -43,6 +43,13 @@ object NotificationClassifier {
             return null
         }
 
+        // 0.6 排除三星「模式與日常行程」執行動作清單的系統過渡通知（除非使用者在 App 管理中手動開啟）
+        if (settings.appOverrides[snapshot.packageName] == null &&
+            isSamsungRoutineExecutionNotification(snapshot.packageName, fullSearchText)
+        ) {
+            return null
+        }
+
         val resolvedTitle = override.customShortTitle.ifBlank {
             snapshot.title.ifBlank { snapshot.appLabel }
         }
@@ -257,5 +264,12 @@ object NotificationClassifier {
             .map { it.trim().lowercase() }
             .filter { it.isNotBlank() }
         return tokens.any { lowerText.contains(it) }
+    }
+
+    private fun isSamsungRoutineExecutionNotification(packageName: String, lowerText: String): Boolean {
+        if (!packageName.startsWith("com.samsung.")) return false
+        return lowerText.contains("顯示動作清單") ||
+            lowerText.contains("執行應用程式動作") ||
+            lowerText.contains("display action list")
     }
 }

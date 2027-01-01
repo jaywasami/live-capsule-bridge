@@ -92,15 +92,19 @@ fun AppsTab(
     var installedApps by remember { mutableStateOf<List<InstalledAppItem>?>(null) }
     var editingApp by remember { mutableStateOf<InstalledAppItem?>(null) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(settings.observedChannelsByPackage.keys) {
         installedApps = withContext(Dispatchers.IO) {
             val pm = context.packageManager
             val selfPackage = context.packageName
+            val notablePackages = settings.observedChannelsByPackage.keys +
+                settings.appOverrides.keys +
+                BridgeSettings.DEFAULT_EXCLUDED_PACKAGES
             pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0))
                 .asSequence()
                 .filter { info ->
                     info.packageName != selfPackage &&
-                        (pm.getLaunchIntentForPackage(info.packageName) != null ||
+                        (info.packageName in notablePackages ||
+                            pm.getLaunchIntentForPackage(info.packageName) != null ||
                             (info.flags and ApplicationInfo.FLAG_SYSTEM) == 0)
                 }
                 .map { info ->

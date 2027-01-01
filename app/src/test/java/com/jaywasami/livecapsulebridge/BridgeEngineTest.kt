@@ -399,4 +399,23 @@ class BridgeEngineTest {
         )
         assertNull(NotificationClassifier.classify(plainSms, BridgeSettings()))
     }
+
+    @Test
+    fun classifier_excludesSamsungModesAndRoutinesByDefault() {
+        val routineExecuting = IncomingNotificationSnapshot(
+            sourceKey = "routine_1",
+            packageName = "com.samsung.android.app.routines",
+            appLabel = "模式與日常行程",
+            title = "便利商店 正在執行中",
+            text = "顯示動作清單: 開啟應用程式或執行應用程式動作 及其他 3 個動作 正在執行...",
+            progress = 1,
+            progressMax = 4,
+            isOngoing = true,
+        )
+        assertNull(NotificationClassifier.classify(routineExecuting, BridgeSettings()))
+
+        // 即使從其他三星系統子套件發出「顯示動作清單」，預設也自動排除
+        val helperRoutine = routineExecuting.copy(packageName = "com.samsung.android.bixby.service")
+        assertNull(NotificationClassifier.classify(helperRoutine, BridgeSettings()))
+    }
 }
